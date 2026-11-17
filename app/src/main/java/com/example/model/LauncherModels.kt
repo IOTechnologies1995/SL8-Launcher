@@ -1,0 +1,209 @@
+package com.example.model
+
+import androidx.compose.ui.graphics.ImageBitmap
+
+enum class IconToneMode {
+    SILVER,
+    CYAN
+}
+
+enum class IconRenderMode {
+    MINIMAL_INTERPRETED,
+    ACTUAL_MONOCHROME,
+    DEFAULT_ORIGINAL
+}
+
+enum class ClockFontStyle {
+    JURA,
+    EXO2,
+    SPACE_GROTESK,
+    JETBRAINS_MONO
+}
+
+enum class ClockToneMode {
+    SILVER,
+    CYAN,
+    PURE
+}
+
+enum class ClockScaleMode {
+    COMPACT,
+    STANDARD,
+    HERO
+}
+
+enum class KeyboardHeightMode {
+    COMPACT,
+    STANDARD,
+    TALL
+}
+
+enum class KeyboardAccentMode {
+    CYAN,
+    SILVER,
+    ICE
+}
+
+enum class KeyboardFrostMode {
+    SHEER,
+    FROSTED,
+    SOLID
+}
+
+enum class KeyboardFontStyle {
+    JETBRAINS_MONO,
+    JURA,
+    SPACE_GROTESK,
+    EXO2
+}
+
+enum class KeyboardHapticLevel {
+    SOFT,
+    CRISP,
+    SURGE
+}
+
+enum class Sl8WallpaperPreset {
+    OBSIDIAN_HORIZON,
+    CYBER_GRID,
+    ORBITAL_VOID,
+    MONOLITH_MESH,
+    CUSTOM
+}
+
+enum class GlyphCategory {
+    PHONE,
+    MESSAGES,
+    BROWSER,
+    CAMERA,
+    SETTINGS,
+    CLOCK,
+    CALENDAR,
+    CALCULATOR,
+    CONTACTS,
+    GALLERY,
+    MEDIA,
+    MAPS,
+    MAIL,
+    FILES,
+    STORE,
+    NOTES,
+    TERMINAL,
+    WEATHER,
+    CUSTOM_EXTRACTED
+}
+
+enum class IconOverrideType {
+    AUTO,
+    GLYPH,
+    ACTUAL_MONOCHROME,
+    DEFAULT_ORIGINAL
+}
+
+data class AppIconOverride(
+    val type: IconOverrideType = IconOverrideType.AUTO,
+    val glyphCategory: GlyphCategory? = null
+)
+
+data class InstalledApp(
+    val packageName: String,
+    val activityName: String,
+    val label: String,
+    val glyphCategory: GlyphCategory,
+    val monochromeBitmap: ImageBitmap?,
+    val originalBitmap: ImageBitmap?
+) {
+    val uniqueKey: String
+        get() = "$packageName/$activityName"
+}
+
+data class DeviceTelemetry(
+    val batteryPercent: Int = 100,
+    val isCharging: Boolean = false,
+    val isWifiConnected: Boolean = false,
+    val wifiLabel: String = "WIFI",
+    val isCellularConnected: Boolean = false,
+    val cellularSignalLevel: Int = 0, // 0..4 bars, -1 when no SIM/unavailable
+    val isSimReady: Boolean = false
+)
+
+data class LauncherPreferences(
+    val iconTone: IconToneMode = IconToneMode.SILVER,
+    val iconRenderMode: IconRenderMode = IconRenderMode.MINIMAL_INTERPRETED,
+    val gridColumns: Int = 4,
+    val glowDurationMs: Long = 320L,
+    val keyboardSoundEnabled: Boolean = true,
+    val keyboardHapticEnabled: Boolean = true,
+    val keyboardHeightMode: KeyboardHeightMode = KeyboardHeightMode.STANDARD,
+    val keyboardAccentMode: KeyboardAccentMode = KeyboardAccentMode.CYAN,
+    val keyboardFrostMode: KeyboardFrostMode = KeyboardFrostMode.FROSTED,
+    val keyboardFontStyle: KeyboardFontStyle = KeyboardFontStyle.JETBRAINS_MONO,
+    val keyboardHapticLevel: KeyboardHapticLevel = KeyboardHapticLevel.CRISP,
+    val keyboardShowNumberRow: Boolean = false,
+    val keyboardSuggestionsEnabled: Boolean = true,
+    val keyboardSwipeEnabled: Boolean = true,
+    val wallpaperPreset: Sl8WallpaperPreset = Sl8WallpaperPreset.OBSIDIAN_HORIZON,
+    val customWallpaperPath: String? = null,
+    val weatherEnabled: Boolean = false,
+    val weatherUseFahrenheit: Boolean = true,
+    val weatherCityName: String = "",
+    val weatherLatitude: Double? = null,
+    val weatherLongitude: Double? = null,
+    val weatherTempC: Double? = null,
+    val weatherCode: Int? = null,
+    val weatherIsDay: Boolean = true,
+    val weatherLastUpdatedMs: Long = 0L,
+    val lockscreenEnabled: Boolean = true,
+    val clockFontStyle: ClockFontStyle = ClockFontStyle.JURA,
+    val clockToneMode: ClockToneMode = ClockToneMode.SILVER,
+    val clockScaleMode: ClockScaleMode = ClockScaleMode.STANDARD,
+    val clockUse24Hour: Boolean = true,
+    val clockShowDate: Boolean = true,
+    val clockShowSecondsBar: Boolean = true,
+    val pinnedHomeKeys: List<String>? = null,
+    val dockKeys: List<String>? = null,
+    val iconOverrides: Map<String, AppIconOverride> = emptyMap()
+)
+
+sealed interface LauncherUiState {
+    data object Loading : LauncherUiState
+
+    data class Ready(
+        val allApps: List<InstalledApp>,
+        val homeApps: List<InstalledApp>,
+        val dockApps: List<InstalledApp>,
+        val filteredDrawerApps: List<InstalledApp>,
+        val searchQuery: String,
+        val telemetry: DeviceTelemetry,
+        val preferences: LauncherPreferences,
+        val glowingSlotKey: String?,
+        val isDrawerOpen: Boolean,
+        val isKeyboardOpen: Boolean,
+        val isSettingsOpen: Boolean,
+        val isMappingsOpen: Boolean,
+        val showDefaultLauncherDialog: Boolean,
+        val contextMenuApp: InstalledApp?,
+        val contextMenuSlotTarget: SlotLocation?,
+        val reassignTargetSlot: ReassignRequest?,
+        val iconOverrideTargetApp: InstalledApp?,
+        val isDefaultLauncher: Boolean,
+        val isImeEnabled: Boolean,
+        val isImeDefault: Boolean,
+        val isLocked: Boolean = false,
+        val isLockWallpaperActive: Boolean = false,
+        val searchCursorIndex: Int = searchQuery.length,
+        val isVoiceListening: Boolean = false,
+        val isWeatherLoading: Boolean = false
+    ) : LauncherUiState
+}
+
+enum class SlotLocation {
+    HOME,
+    DOCK,
+    DRAWER
+}
+
+data class ReassignRequest(
+    val currentApp: InstalledApp,
+    val location: SlotLocation
+)

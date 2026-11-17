@@ -1,0 +1,371 @@
+package com.example.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.example.model.AppIconOverride
+import com.example.model.ClockFontStyle
+import com.example.model.ClockScaleMode
+import com.example.model.ClockToneMode
+import com.example.model.GlyphCategory
+import com.example.model.IconOverrideType
+import com.example.model.IconRenderMode
+import com.example.model.IconToneMode
+import com.example.model.KeyboardAccentMode
+import com.example.model.KeyboardFontStyle
+import com.example.model.KeyboardFrostMode
+import com.example.model.KeyboardHapticLevel
+import com.example.model.KeyboardHeightMode
+import com.example.model.LauncherPreferences
+import com.example.model.Sl8WallpaperPreset
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.sl8DataStore: DataStore<Preferences> by preferencesDataStore(name = "sl8_launcher_prefs")
+
+class LauncherPreferencesRepository(private val context: Context) {
+
+    private object Keys {
+        val ICON_TONE = stringPreferencesKey("icon_tone")
+        val ICON_RENDER_MODE = stringPreferencesKey("icon_render_mode")
+        val GRID_COLUMNS = intPreferencesKey("grid_columns")
+        val GLOW_DURATION_MS = longPreferencesKey("glow_duration_ms")
+        val KEYBOARD_SOUND_ENABLED = booleanPreferencesKey("keyboard_sound_enabled")
+        val KEYBOARD_HAPTIC_ENABLED = booleanPreferencesKey("keyboard_haptic_enabled")
+        val KEYBOARD_HEIGHT_MODE = stringPreferencesKey("keyboard_height_mode")
+        val KEYBOARD_ACCENT_MODE = stringPreferencesKey("keyboard_accent_mode")
+        val KEYBOARD_FROST_MODE = stringPreferencesKey("keyboard_frost_mode")
+        val KEYBOARD_FONT_STYLE = stringPreferencesKey("keyboard_font_style")
+        val KEYBOARD_HAPTIC_LEVEL = stringPreferencesKey("keyboard_haptic_level")
+        val KEYBOARD_SHOW_NUMBER_ROW = booleanPreferencesKey("keyboard_show_number_row")
+        val KEYBOARD_SUGGESTIONS_ENABLED = booleanPreferencesKey("keyboard_suggestions_enabled")
+        val KEYBOARD_SWIPE_ENABLED = booleanPreferencesKey("keyboard_swipe_enabled")
+        val WALLPAPER_PRESET = stringPreferencesKey("wallpaper_preset")
+        val CUSTOM_WALLPAPER_PATH = stringPreferencesKey("custom_wallpaper_path")
+        val WEATHER_ENABLED = booleanPreferencesKey("weather_enabled")
+        val WEATHER_USE_FAHRENHEIT = booleanPreferencesKey("weather_use_fahrenheit")
+        val WEATHER_CITY_NAME = stringPreferencesKey("weather_city_name")
+        val WEATHER_LAT = doublePreferencesKey("weather_lat")
+        val WEATHER_LON = doublePreferencesKey("weather_lon")
+        val WEATHER_TEMP_C = doublePreferencesKey("weather_temp_c")
+        val WEATHER_CODE = intPreferencesKey("weather_code")
+        val WEATHER_IS_DAY = booleanPreferencesKey("weather_is_day")
+        val WEATHER_UPDATED_MS = longPreferencesKey("weather_updated_ms")
+        val LOCKSCREEN_ENABLED = booleanPreferencesKey("lockscreen_enabled")
+        val CLOCK_FONT_STYLE = stringPreferencesKey("clock_font_style")
+        val CLOCK_TONE_MODE = stringPreferencesKey("clock_tone_mode")
+        val CLOCK_SCALE_MODE = stringPreferencesKey("clock_scale_mode")
+        val CLOCK_USE_24_HOUR = booleanPreferencesKey("clock_use_24_hour")
+        val CLOCK_SHOW_DATE = booleanPreferencesKey("clock_show_date")
+        val CLOCK_SHOW_SECONDS_BAR = booleanPreferencesKey("clock_show_seconds_bar")
+        val PINNED_HOME_KEYS = stringPreferencesKey("pinned_home_keys")
+        val DOCK_KEYS = stringPreferencesKey("dock_keys")
+        val ICON_OVERRIDES = stringPreferencesKey("icon_overrides")
+    }
+
+    val preferencesFlow: Flow<LauncherPreferences> = context.sl8DataStore.data.map { prefs ->
+        val tone = runCatching {
+            IconToneMode.valueOf(prefs[Keys.ICON_TONE] ?: IconToneMode.SILVER.name)
+        }.getOrDefault(IconToneMode.SILVER)
+
+        val renderMode = runCatching {
+            IconRenderMode.valueOf(
+                prefs[Keys.ICON_RENDER_MODE] ?: IconRenderMode.MINIMAL_INTERPRETED.name
+            )
+        }.getOrDefault(IconRenderMode.MINIMAL_INTERPRETED)
+
+        val columns = (prefs[Keys.GRID_COLUMNS] ?: 4).coerceIn(3, 5)
+        val glowMs = (prefs[Keys.GLOW_DURATION_MS] ?: 320L).coerceIn(180L, 600L)
+        val keyboardSoundEnabled = prefs[Keys.KEYBOARD_SOUND_ENABLED] ?: true
+        val keyboardHapticEnabled = prefs[Keys.KEYBOARD_HAPTIC_ENABLED] ?: true
+        val keyboardHeightMode = runCatching {
+            KeyboardHeightMode.valueOf(
+                prefs[Keys.KEYBOARD_HEIGHT_MODE] ?: KeyboardHeightMode.STANDARD.name
+            )
+        }.getOrDefault(KeyboardHeightMode.STANDARD)
+        val keyboardAccentMode = runCatching {
+            KeyboardAccentMode.valueOf(
+                prefs[Keys.KEYBOARD_ACCENT_MODE] ?: KeyboardAccentMode.CYAN.name
+            )
+        }.getOrDefault(KeyboardAccentMode.CYAN)
+        val keyboardFrostMode = runCatching {
+            KeyboardFrostMode.valueOf(
+                prefs[Keys.KEYBOARD_FROST_MODE] ?: KeyboardFrostMode.FROSTED.name
+            )
+        }.getOrDefault(KeyboardFrostMode.FROSTED)
+        val keyboardFontStyle = runCatching {
+            KeyboardFontStyle.valueOf(
+                prefs[Keys.KEYBOARD_FONT_STYLE] ?: KeyboardFontStyle.JETBRAINS_MONO.name
+            )
+        }.getOrDefault(KeyboardFontStyle.JETBRAINS_MONO)
+        val keyboardHapticLevel = runCatching {
+            KeyboardHapticLevel.valueOf(
+                prefs[Keys.KEYBOARD_HAPTIC_LEVEL] ?: KeyboardHapticLevel.CRISP.name
+            )
+        }.getOrDefault(KeyboardHapticLevel.CRISP)
+        val keyboardShowNumberRow = prefs[Keys.KEYBOARD_SHOW_NUMBER_ROW] ?: false
+        val keyboardSuggestionsEnabled = prefs[Keys.KEYBOARD_SUGGESTIONS_ENABLED] ?: true
+        val keyboardSwipeEnabled = prefs[Keys.KEYBOARD_SWIPE_ENABLED] ?: true
+        val wallpaperPreset = runCatching {
+            Sl8WallpaperPreset.valueOf(
+                prefs[Keys.WALLPAPER_PRESET] ?: Sl8WallpaperPreset.OBSIDIAN_HORIZON.name
+            )
+        }.getOrDefault(Sl8WallpaperPreset.OBSIDIAN_HORIZON)
+        val customWallpaperPath = prefs[Keys.CUSTOM_WALLPAPER_PATH]?.takeIf { it.isNotBlank() }
+        val weatherEnabled = prefs[Keys.WEATHER_ENABLED] ?: false
+        val weatherUseFahrenheit = prefs[Keys.WEATHER_USE_FAHRENHEIT] ?: true
+        val weatherCityName = prefs[Keys.WEATHER_CITY_NAME].orEmpty()
+        val weatherLat = prefs[Keys.WEATHER_LAT]
+        val weatherLon = prefs[Keys.WEATHER_LON]
+        val weatherTempC = prefs[Keys.WEATHER_TEMP_C]
+        val weatherCode = prefs[Keys.WEATHER_CODE]
+        val weatherIsDay = prefs[Keys.WEATHER_IS_DAY] ?: true
+        val weatherUpdatedMs = prefs[Keys.WEATHER_UPDATED_MS] ?: 0L
+        val lockscreenEnabled = prefs[Keys.LOCKSCREEN_ENABLED] ?: true
+
+        val clockFontStyle = runCatching {
+            ClockFontStyle.valueOf(prefs[Keys.CLOCK_FONT_STYLE] ?: ClockFontStyle.JURA.name)
+        }.getOrDefault(ClockFontStyle.JURA)
+        val clockToneMode = runCatching {
+            ClockToneMode.valueOf(prefs[Keys.CLOCK_TONE_MODE] ?: ClockToneMode.SILVER.name)
+        }.getOrDefault(ClockToneMode.SILVER)
+        val clockScaleMode = runCatching {
+            ClockScaleMode.valueOf(prefs[Keys.CLOCK_SCALE_MODE] ?: ClockScaleMode.STANDARD.name)
+        }.getOrDefault(ClockScaleMode.STANDARD)
+        val clockUse24Hour = prefs[Keys.CLOCK_USE_24_HOUR] ?: true
+        val clockShowDate = prefs[Keys.CLOCK_SHOW_DATE] ?: true
+        val clockShowSecondsBar = prefs[Keys.CLOCK_SHOW_SECONDS_BAR] ?: true
+
+        val homeKeys = prefs[Keys.PINNED_HOME_KEYS]?.let { raw ->
+            if (raw.isBlank()) emptyList() else raw.split("|").filter { it.isNotBlank() }
+        }
+        val dockKeys = prefs[Keys.DOCK_KEYS]?.let { raw ->
+            if (raw.isBlank()) emptyList() else raw.split("|").filter { it.isNotBlank() }
+        }
+
+        val overrides = decodeOverrides(prefs[Keys.ICON_OVERRIDES].orEmpty())
+
+        LauncherPreferences(
+            iconTone = tone,
+            iconRenderMode = renderMode,
+            gridColumns = columns,
+            glowDurationMs = glowMs,
+            keyboardSoundEnabled = keyboardSoundEnabled,
+            keyboardHapticEnabled = keyboardHapticEnabled,
+            keyboardHeightMode = keyboardHeightMode,
+            keyboardAccentMode = keyboardAccentMode,
+            keyboardFrostMode = keyboardFrostMode,
+            keyboardFontStyle = keyboardFontStyle,
+            keyboardHapticLevel = keyboardHapticLevel,
+            keyboardShowNumberRow = keyboardShowNumberRow,
+            keyboardSuggestionsEnabled = keyboardSuggestionsEnabled,
+            keyboardSwipeEnabled = keyboardSwipeEnabled,
+            wallpaperPreset = wallpaperPreset,
+            customWallpaperPath = customWallpaperPath,
+            weatherEnabled = weatherEnabled,
+            weatherUseFahrenheit = weatherUseFahrenheit,
+            weatherCityName = weatherCityName,
+            weatherLatitude = weatherLat,
+            weatherLongitude = weatherLon,
+            weatherTempC = weatherTempC,
+            weatherCode = weatherCode,
+            weatherIsDay = weatherIsDay,
+            weatherLastUpdatedMs = weatherUpdatedMs,
+            lockscreenEnabled = lockscreenEnabled,
+            clockFontStyle = clockFontStyle,
+            clockToneMode = clockToneMode,
+            clockScaleMode = clockScaleMode,
+            clockUse24Hour = clockUse24Hour,
+            clockShowDate = clockShowDate,
+            clockShowSecondsBar = clockShowSecondsBar,
+            pinnedHomeKeys = homeKeys,
+            dockKeys = dockKeys,
+            iconOverrides = overrides
+        )
+    }
+
+    suspend fun setIconTone(tone: IconToneMode) {
+        context.sl8DataStore.edit { it[Keys.ICON_TONE] = tone.name }
+    }
+
+    suspend fun setIconRenderMode(mode: IconRenderMode) {
+        context.sl8DataStore.edit { it[Keys.ICON_RENDER_MODE] = mode.name }
+    }
+
+    suspend fun setGridColumns(columns: Int) {
+        context.sl8DataStore.edit { it[Keys.GRID_COLUMNS] = columns.coerceIn(3, 5) }
+    }
+
+    suspend fun setGlowDuration(durationMs: Long) {
+        context.sl8DataStore.edit { it[Keys.GLOW_DURATION_MS] = durationMs.coerceIn(180L, 600L) }
+    }
+
+    suspend fun setKeyboardSoundEnabled(enabled: Boolean) {
+        context.sl8DataStore.edit { it[Keys.KEYBOARD_SOUND_ENABLED] = enabled }
+    }
+
+    suspend fun setKeyboardHapticEnabled(enabled: Boolean) {
+        context.sl8DataStore.edit { it[Keys.KEYBOARD_HAPTIC_ENABLED] = enabled }
+    }
+
+    suspend fun setKeyboardHeightMode(mode: KeyboardHeightMode) {
+        context.sl8DataStore.edit { it[Keys.KEYBOARD_HEIGHT_MODE] = mode.name }
+    }
+
+    suspend fun setKeyboardAccentMode(mode: KeyboardAccentMode) {
+        context.sl8DataStore.edit { it[Keys.KEYBOARD_ACCENT_MODE] = mode.name }
+    }
+
+    suspend fun setKeyboardFrostMode(mode: KeyboardFrostMode) {
+        context.sl8DataStore.edit { it[Keys.KEYBOARD_FROST_MODE] = mode.name }
+    }
+
+    suspend fun setKeyboardFontStyle(style: KeyboardFontStyle) {
+        context.sl8DataStore.edit { it[Keys.KEYBOARD_FONT_STYLE] = style.name }
+    }
+
+    suspend fun setKeyboardHapticLevel(level: KeyboardHapticLevel) {
+        context.sl8DataStore.edit { it[Keys.KEYBOARD_HAPTIC_LEVEL] = level.name }
+    }
+
+    suspend fun setKeyboardShowNumberRow(enabled: Boolean) {
+        context.sl8DataStore.edit { it[Keys.KEYBOARD_SHOW_NUMBER_ROW] = enabled }
+    }
+
+    suspend fun setKeyboardSuggestionsEnabled(enabled: Boolean) {
+        context.sl8DataStore.edit { it[Keys.KEYBOARD_SUGGESTIONS_ENABLED] = enabled }
+    }
+
+    suspend fun setKeyboardSwipeEnabled(enabled: Boolean) {
+        context.sl8DataStore.edit { it[Keys.KEYBOARD_SWIPE_ENABLED] = enabled }
+    }
+
+    suspend fun setWallpaperPreset(preset: Sl8WallpaperPreset) {
+        context.sl8DataStore.edit { it[Keys.WALLPAPER_PRESET] = preset.name }
+    }
+
+    suspend fun setCustomWallpaper(path: String) {
+        context.sl8DataStore.edit {
+            it[Keys.CUSTOM_WALLPAPER_PATH] = path
+            it[Keys.WALLPAPER_PRESET] = Sl8WallpaperPreset.CUSTOM.name
+        }
+    }
+
+    suspend fun setWeatherEnabled(enabled: Boolean) {
+        context.sl8DataStore.edit { it[Keys.WEATHER_ENABLED] = enabled }
+    }
+
+    suspend fun setWeatherUseFahrenheit(useFahrenheit: Boolean) {
+        context.sl8DataStore.edit { it[Keys.WEATHER_USE_FAHRENHEIT] = useFahrenheit }
+    }
+
+    suspend fun updateWeatherData(
+        cityName: String,
+        lat: Double,
+        lon: Double,
+        tempC: Double,
+        weatherCode: Int,
+        isDay: Boolean,
+        updatedAtMs: Long
+    ) {
+        context.sl8DataStore.edit {
+            it[Keys.WEATHER_CITY_NAME] = cityName
+            it[Keys.WEATHER_LAT] = lat
+            it[Keys.WEATHER_LON] = lon
+            it[Keys.WEATHER_TEMP_C] = tempC
+            it[Keys.WEATHER_CODE] = weatherCode
+            it[Keys.WEATHER_IS_DAY] = isDay
+            it[Keys.WEATHER_UPDATED_MS] = updatedAtMs
+        }
+    }
+
+    suspend fun setLockscreenEnabled(enabled: Boolean) {
+        context.sl8DataStore.edit { it[Keys.LOCKSCREEN_ENABLED] = enabled }
+    }
+
+    suspend fun setClockFontStyle(style: ClockFontStyle) {
+        context.sl8DataStore.edit { it[Keys.CLOCK_FONT_STYLE] = style.name }
+    }
+
+    suspend fun setClockToneMode(tone: ClockToneMode) {
+        context.sl8DataStore.edit { it[Keys.CLOCK_TONE_MODE] = tone.name }
+    }
+
+    suspend fun setClockScaleMode(scale: ClockScaleMode) {
+        context.sl8DataStore.edit { it[Keys.CLOCK_SCALE_MODE] = scale.name }
+    }
+
+    suspend fun setClockUse24Hour(use24Hour: Boolean) {
+        context.sl8DataStore.edit { it[Keys.CLOCK_USE_24_HOUR] = use24Hour }
+    }
+
+    suspend fun setClockShowDate(showDate: Boolean) {
+        context.sl8DataStore.edit { it[Keys.CLOCK_SHOW_DATE] = showDate }
+    }
+
+    suspend fun setClockShowSecondsBar(showSecondsBar: Boolean) {
+        context.sl8DataStore.edit { it[Keys.CLOCK_SHOW_SECONDS_BAR] = showSecondsBar }
+    }
+
+    suspend fun setPinnedHomeKeys(keys: List<String>) {
+        context.sl8DataStore.edit { it[Keys.PINNED_HOME_KEYS] = keys.distinct().joinToString("|") }
+    }
+
+    suspend fun setDockKeys(keys: List<String>) {
+        context.sl8DataStore.edit { it[Keys.DOCK_KEYS] = keys.distinct().take(4).joinToString("|") }
+    }
+
+    suspend fun setAppIconOverride(appKey: String, override: AppIconOverride) {
+        context.sl8DataStore.edit { prefs ->
+            val current = decodeOverrides(prefs[Keys.ICON_OVERRIDES].orEmpty()).toMutableMap()
+            if (override.type == IconOverrideType.AUTO) {
+                current.remove(appKey)
+            } else {
+                current[appKey] = override
+            }
+            prefs[Keys.ICON_OVERRIDES] = encodeOverrides(current)
+        }
+    }
+
+    suspend fun resetCuratedLayout() {
+        context.sl8DataStore.edit {
+            it.remove(Keys.PINNED_HOME_KEYS)
+            it.remove(Keys.DOCK_KEYS)
+            it.remove(Keys.ICON_OVERRIDES)
+        }
+    }
+
+    private fun decodeOverrides(raw: String): Map<String, AppIconOverride> {
+        if (raw.isBlank()) return emptyMap()
+        val result = mutableMapOf<String, AppIconOverride>()
+        raw.split(";").forEach { entry ->
+            val parts = entry.split("=")
+            if (parts.size == 2) {
+                val appKey = parts[0]
+                val valParts = parts[1].split(":")
+                val type = runCatching { IconOverrideType.valueOf(valParts[0]) }.getOrNull()
+                val glyph = valParts.getOrNull(1)?.takeIf { it.isNotBlank() }?.let {
+                    runCatching { GlyphCategory.valueOf(it) }.getOrNull()
+                }
+                if (appKey.isNotBlank() && type != null) {
+                    result[appKey] = AppIconOverride(type = type, glyphCategory = glyph)
+                }
+            }
+        }
+        return result
+    }
+
+    private fun encodeOverrides(map: Map<String, AppIconOverride>): String {
+        return map.entries.joinToString(";") { (appKey, ov) ->
+            val glyphStr = ov.glyphCategory?.name.orEmpty()
+            "$appKey=${ov.type.name}:$glyphStr"
+        }
+    }
+}

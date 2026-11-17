@@ -1,0 +1,394 @@
+package com.example.ui.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.Calculate
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.Contacts
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.MailOutline
+import androidx.compose.material.icons.outlined.Photo
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.ShoppingBag
+import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material3.Icon
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.model.AppIconOverride
+import com.example.model.GlyphCategory
+import com.example.model.IconOverrideType
+import com.example.model.IconRenderMode
+import com.example.model.IconToneMode
+import com.example.model.InstalledApp
+import com.example.ui.theme.BrushedSilver
+import com.example.ui.theme.CyanBright
+import com.example.ui.theme.ElectricCyan
+import com.example.ui.theme.HairlineSilver
+import com.example.ui.theme.ObsidianElevated
+import com.example.ui.theme.ObsidianSurface
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun GlowingAppIcon(
+    app: InstalledApp,
+    iconTone: IconToneMode,
+    isGlowing: Boolean,
+    onTap: () -> Unit,
+    onLongPress: () -> Unit,
+    modifier: Modifier = Modifier,
+    iconRenderMode: IconRenderMode = IconRenderMode.MINIMAL_INTERPRETED,
+    iconOverride: AppIconOverride? = null,
+    tileSize: Dp = 62.dp,
+    glyphSize: Dp = 28.dp,
+    testTag: String = "app_icon_${app.packageName}"
+) {
+    val haptic = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val launchDesc = stringResource(R.string.cd_app_icon, app.label)
+
+    val glowProgress by animateFloatAsState(
+        targetValue = if (isGlowing) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = if (isGlowing) 150 else 240,
+            easing = FastOutSlowInEasing
+        ),
+        label = "sl8_glow_progress"
+    )
+
+    val restingGlyphColor = when (iconTone) {
+        IconToneMode.SILVER -> BrushedSilver
+        IconToneMode.CYAN -> ElectricCyan
+    }
+
+    val activeGlyphColor by animateColorAsState(
+        targetValue = if (isGlowing) CyanBright else restingGlyphColor,
+        animationSpec = tween(durationMillis = 140),
+        label = "sl8_glyph_tint"
+    )
+
+    val borderColor by animateColorAsState(
+        targetValue = if (isGlowing) ElectricCyan else HairlineSilver,
+        animationSpec = tween(durationMillis = 140),
+        label = "sl8_border_color"
+    )
+
+    val containerColor by animateColorAsState(
+        targetValue = if (isGlowing) {
+            ElectricCyan.copy(alpha = 0.16f)
+        } else {
+            ObsidianSurface.copy(alpha = 0.78f)
+        },
+        animationSpec = tween(durationMillis = 140),
+        label = "sl8_container_color"
+    )
+
+    val tileShape = RoundedCornerShape(18.dp)
+
+    Box(
+        modifier = modifier.size(tileSize + 16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        // Multi-layered electric cyan radial aura & shockwave ring rendered behind the tile
+        if (glowProgress > 0.01f) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val maxRadius = size.minDimension * 0.72f
+
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            ElectricCyan.copy(alpha = 0.62f * glowProgress),
+                            ElectricCyan.copy(alpha = 0.24f * glowProgress),
+                            Color.Transparent
+                        ),
+                        center = center,
+                        radius = maxRadius
+                    ),
+                    radius = maxRadius,
+                    center = center
+                )
+
+                val ringInset = (1f - glowProgress) * 6.dp.toPx()
+                val corner = (20.dp.toPx()).coerceAtLeast(8f)
+                drawRoundRect(
+                    color = CyanBright.copy(alpha = 0.75f * glowProgress),
+                    topLeft = Offset(ringInset, ringInset),
+                    size = androidx.compose.ui.geometry.Size(
+                        width = size.width - ringInset * 2f,
+                        height = size.height - ringInset * 2f
+                    ),
+                    cornerRadius = CornerRadius(corner, corner),
+                    style = Stroke(width = (2.2f * glowProgress).dp.toPx())
+                )
+            }
+        }
+
+        // Minimalistic single-color zero-text tile
+        Box(
+            modifier = Modifier
+                .size(tileSize)
+                .minimumInteractiveComponentSize()
+                .graphicsLayer {
+                    val scale = 1f + (0.12f * glowProgress)
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .clip(tileShape)
+                .background(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            ObsidianElevated.copy(alpha = if (isGlowing) 0.95f else 0.72f),
+                            containerColor
+                        )
+                    )
+                )
+                .border(
+                    width = if (isGlowing) 1.5.dp else 0.75.dp,
+                    color = borderColor,
+                    shape = tileShape
+                )
+                .semantics { contentDescription = launchDesc }
+                .testTag(testTag)
+                .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = ripple(
+                        bounded = true,
+                        color = ElectricCyan
+                    ),
+                    role = Role.Button,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onTap()
+                    },
+                    onLongClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onLongPress()
+                    }
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            SingleColorGlyph(
+                app = app,
+                tint = activeGlyphColor,
+                iconRenderMode = iconRenderMode,
+                iconOverride = iconOverride,
+                modifier = Modifier
+                    .padding(4.dp)
+                    .size(glyphSize)
+            )
+        }
+    }
+}
+
+@Composable
+fun SingleColorGlyph(
+    app: InstalledApp,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    iconRenderMode: IconRenderMode = IconRenderMode.MINIMAL_INTERPRETED,
+    iconOverride: AppIconOverride? = null
+) {
+    val effectiveOverride = iconOverride?.takeIf { it.type != IconOverrideType.AUTO }
+
+    if (effectiveOverride != null) {
+        when (effectiveOverride.type) {
+            IconOverrideType.GLYPH -> {
+                val vec = effectiveOverride.glyphCategory?.let { categoryVector(it) }
+                    ?: Icons.Outlined.Widgets
+                Icon(
+                    imageVector = vec,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = modifier
+                )
+                return
+            }
+
+            IconOverrideType.ACTUAL_MONOCHROME -> {
+                val bmp = app.monochromeBitmap ?: app.originalBitmap
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp,
+                        contentDescription = null,
+                        colorFilter = ColorFilter.tint(tint),
+                        contentScale = ContentScale.Fit,
+                        modifier = modifier
+                    )
+                    return
+                }
+            }
+
+            IconOverrideType.DEFAULT_ORIGINAL -> {
+                val bmp = app.originalBitmap
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = modifier
+                    )
+                    return
+                }
+            }
+
+            IconOverrideType.AUTO -> Unit
+        }
+    }
+
+    when (iconRenderMode) {
+        IconRenderMode.DEFAULT_ORIGINAL -> {
+            if (app.originalBitmap != null) {
+                Image(
+                    bitmap = app.originalBitmap,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = modifier
+                )
+            } else {
+                Icon(
+                    imageVector = categoryVector(app.glyphCategory) ?: Icons.Outlined.Widgets,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = modifier
+                )
+            }
+        }
+
+        IconRenderMode.ACTUAL_MONOCHROME -> {
+            val bmp = app.monochromeBitmap ?: app.originalBitmap
+            if (bmp != null) {
+                Image(
+                    bitmap = bmp,
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(tint),
+                    contentScale = ContentScale.Fit,
+                    modifier = modifier
+                )
+            } else {
+                Icon(
+                    imageVector = categoryVector(app.glyphCategory) ?: Icons.Outlined.Widgets,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = modifier
+                )
+            }
+        }
+
+        IconRenderMode.MINIMAL_INTERPRETED -> {
+            val vector = categoryVector(app.glyphCategory)
+            when {
+                vector != null -> {
+                    Icon(
+                        imageVector = vector,
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = modifier
+                    )
+                }
+
+                app.monochromeBitmap != null -> {
+                    Image(
+                        bitmap = app.monochromeBitmap,
+                        contentDescription = null,
+                        colorFilter = ColorFilter.tint(tint),
+                        contentScale = ContentScale.Fit,
+                        modifier = modifier
+                    )
+                }
+
+                app.originalBitmap != null -> {
+                    Image(
+                        bitmap = app.originalBitmap,
+                        contentDescription = null,
+                        colorFilter = ColorFilter.tint(tint),
+                        contentScale = ContentScale.Fit,
+                        modifier = modifier
+                    )
+                }
+
+                else -> {
+                    Icon(
+                        imageVector = Icons.Outlined.Widgets,
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = modifier
+                    )
+                }
+            }
+        }
+    }
+}
+
+fun categoryVector(category: GlyphCategory): ImageVector? {
+    return when (category) {
+        GlyphCategory.PHONE -> Icons.Outlined.Call
+        GlyphCategory.MESSAGES -> Icons.Outlined.ChatBubbleOutline
+        GlyphCategory.BROWSER -> Icons.Outlined.Language
+        GlyphCategory.CAMERA -> Icons.Outlined.CameraAlt
+        GlyphCategory.SETTINGS -> Icons.Outlined.Settings
+        GlyphCategory.CLOCK -> Icons.Outlined.Alarm
+        GlyphCategory.CALENDAR -> Icons.Outlined.CalendarToday
+        GlyphCategory.CALCULATOR -> Icons.Outlined.Calculate
+        GlyphCategory.CONTACTS -> Icons.Outlined.Contacts
+        GlyphCategory.GALLERY -> Icons.Outlined.Photo
+        GlyphCategory.MEDIA -> Icons.Outlined.GraphicEq
+        GlyphCategory.MAPS -> Icons.Outlined.LocationOn
+        GlyphCategory.MAIL -> Icons.Outlined.MailOutline
+        GlyphCategory.FILES -> Icons.Outlined.Folder
+        GlyphCategory.STORE -> Icons.Outlined.ShoppingBag
+        GlyphCategory.NOTES -> Icons.Outlined.Description
+        GlyphCategory.TERMINAL -> Icons.Outlined.Terminal
+        GlyphCategory.WEATHER -> Icons.Outlined.Cloud
+        GlyphCategory.CUSTOM_EXTRACTED -> null
+    }
+}

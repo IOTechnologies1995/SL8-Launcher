@@ -1,0 +1,6 @@
+{
+  "name": "SL8",
+  "description": "Futuristic obsidian, silver, and cyan Android launcher featuring single-color zero-text app icons with tap-to-glow launch animations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
