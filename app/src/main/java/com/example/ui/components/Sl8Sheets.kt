@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.BookmarkRemove
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Keyboard
@@ -103,10 +104,16 @@ import com.example.model.KeyboardFontStyle
 import com.example.model.KeyboardFrostMode
 import com.example.model.KeyboardHapticLevel
 import com.example.model.KeyboardHeightMode
+import com.example.model.KeyboardKeyShape
+import com.example.model.KeyboardLayoutMode
+import com.example.model.KeyboardSoundProfile
 import com.example.model.LauncherPreferences
 import com.example.model.ReassignRequest
 import com.example.model.Sl8WallpaperPreset
 import com.example.model.SlotLocation
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalContext
 import com.example.ui.theme.BrushedSilver
 import com.example.ui.theme.CyanSubtle
 import com.example.ui.theme.ElectricCyan
@@ -134,7 +141,8 @@ fun AppContextSheet(
     onToggleHome: () -> Unit,
     onToggleDock: () -> Unit,
     onOpenAppInfo: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onAddToFolder: () -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -148,6 +156,7 @@ fun AppContextSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 20.dp)
         ) {
@@ -228,6 +237,13 @@ fun AppContextSheet(
                 testTag = "context_toggle_dock"
             )
             SheetActionRow(
+                icon = Icons.Outlined.CreateNewFolder,
+                label = stringResource(R.string.action_add_to_folder),
+                accent = ElectricCyan,
+                onClick = onAddToFolder,
+                testTag = "context_add_to_folder"
+            )
+            SheetActionRow(
                 icon = Icons.Outlined.Info,
                 label = stringResource(R.string.action_app_info),
                 onClick = onOpenAppInfo,
@@ -278,7 +294,12 @@ fun Sl8ControlSheet(
     onSyncWeatherGps: () -> Unit = {},
     onSyncWeatherCity: (String) -> Unit = {},
     onResetLayout: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onKeyboardSoundProfileChange: (KeyboardSoundProfile) -> Unit = {},
+    onKeyboardKeyShapeChange: (KeyboardKeyShape) -> Unit = {},
+    onKeyboardLayoutModeChange: (KeyboardLayoutMode) -> Unit = {},
+    onCreateFolder: () -> Unit = {},
+    onOpenWidgetPicker: () -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -705,10 +726,26 @@ fun Sl8ControlSheet(
                 HorizontalDivider(color = HairlineSilver.copy(alpha = 0.6f), thickness = 0.75.dp)
 
                 SheetActionRow(
+                    icon = Icons.Outlined.CreateNewFolder,
+                    label = stringResource(R.string.settings_create_folder),
+                    badgeText = preferences.homeFolders.size.takeIf { it > 0 }?.toString(),
+                    accent = ElectricCyan,
+                    onClick = onCreateFolder,
+                    testTag = "create_folder_row"
+                )
+                SheetActionRow(
+                    icon = Icons.Outlined.Widgets,
+                    label = stringResource(R.string.settings_add_widget),
+                    badgeText = preferences.homeWidgets.size.takeIf { it > 0 }?.toString(),
+                    accent = ElectricCyan,
+                    onClick = onOpenWidgetPicker,
+                    testTag = "add_widget_row"
+                )
+                SheetActionRow(
                     icon = Icons.Outlined.Tune,
                     label = stringResource(R.string.settings_manage_mappings),
                     badgeText = preferences.iconOverrides.size.takeIf { it > 0 }?.toString(),
-                    accent = ElectricCyan,
+                    accent = BrushedSilver,
                     onClick = onOpenMappings,
                     testTag = "open_mappings_row"
                 )
@@ -897,6 +934,138 @@ fun Sl8ControlSheet(
                         modifier = Modifier
                             .weight(1f)
                             .testTag("kb_haptic_surge_pill")
+                    )
+                }
+
+                val previewContext = LocalContext.current
+                val soundEngine = remember(previewContext) { Sl8CrystalSoundEngine.getInstance(previewContext) }
+
+                SettingSubGroupLabel(stringResource(R.string.settings_keyboard_sound_profile))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Sl8OptionPill(
+                        label = "CRYSTAL",
+                        selected = preferences.keyboardSoundProfile == KeyboardSoundProfile.CRYSTAL,
+                        onClick = {
+                            soundEngine.play(Sl8KeySound.STANDARD, KeyboardSoundProfile.CRYSTAL)
+                            onKeyboardSoundProfileChange(KeyboardSoundProfile.CRYSTAL)
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("kb_sound_crystal_pill")
+                    )
+                    Sl8OptionPill(
+                        label = "MECH",
+                        selected = preferences.keyboardSoundProfile == KeyboardSoundProfile.MECH,
+                        onClick = {
+                            soundEngine.play(Sl8KeySound.STANDARD, KeyboardSoundProfile.MECH)
+                            onKeyboardSoundProfileChange(KeyboardSoundProfile.MECH)
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("kb_sound_mech_pill")
+                    )
+                    Sl8OptionPill(
+                        label = "QUANTUM",
+                        selected = preferences.keyboardSoundProfile == KeyboardSoundProfile.QUANTUM,
+                        onClick = {
+                            soundEngine.play(Sl8KeySound.STANDARD, KeyboardSoundProfile.QUANTUM)
+                            onKeyboardSoundProfileChange(KeyboardSoundProfile.QUANTUM)
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("kb_sound_quantum_pill")
+                    )
+                    Sl8OptionPill(
+                        label = "TICK",
+                        selected = preferences.keyboardSoundProfile == KeyboardSoundProfile.SOFT_TICK,
+                        onClick = {
+                            soundEngine.play(Sl8KeySound.STANDARD, KeyboardSoundProfile.SOFT_TICK)
+                            onKeyboardSoundProfileChange(KeyboardSoundProfile.SOFT_TICK)
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("kb_sound_tick_pill")
+                    )
+                }
+
+                SettingSubGroupLabel(stringResource(R.string.settings_keyboard_key_shape))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Sl8OptionPill(
+                        label = "SHARP",
+                        selected = preferences.keyboardKeyShape == KeyboardKeyShape.SHARP,
+                        onClick = { onKeyboardKeyShapeChange(KeyboardKeyShape.SHARP) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("kb_shape_sharp_pill")
+                    )
+                    Sl8OptionPill(
+                        label = "BEVEL",
+                        selected = preferences.keyboardKeyShape == KeyboardKeyShape.CHAMFER,
+                        onClick = { onKeyboardKeyShapeChange(KeyboardKeyShape.CHAMFER) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("kb_shape_chamfer_pill")
+                    )
+                    Sl8OptionPill(
+                        label = "ROUND",
+                        selected = preferences.keyboardKeyShape == KeyboardKeyShape.ROUNDED,
+                        onClick = { onKeyboardKeyShapeChange(KeyboardKeyShape.ROUNDED) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("kb_shape_rounded_pill")
+                    )
+                    Sl8OptionPill(
+                        label = "LINE",
+                        selected = preferences.keyboardKeyShape == KeyboardKeyShape.UNDERLINE,
+                        onClick = { onKeyboardKeyShapeChange(KeyboardKeyShape.UNDERLINE) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("kb_shape_underline_pill")
+                    )
+                }
+
+                SettingSubGroupLabel(stringResource(R.string.settings_keyboard_layout))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Sl8OptionPill(
+                        label = "QWERTY",
+                        selected = preferences.keyboardLayoutMode == KeyboardLayoutMode.QWERTY,
+                        onClick = { onKeyboardLayoutModeChange(KeyboardLayoutMode.QWERTY) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("kb_layout_qwerty_pill")
+                    )
+                    Sl8OptionPill(
+                        label = "COLEMAK",
+                        selected = preferences.keyboardLayoutMode == KeyboardLayoutMode.COLEMAK,
+                        onClick = { onKeyboardLayoutModeChange(KeyboardLayoutMode.COLEMAK) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("kb_layout_colemak_pill")
+                    )
+                    Sl8OptionPill(
+                        label = "DVORAK",
+                        selected = preferences.keyboardLayoutMode == KeyboardLayoutMode.DVORAK,
+                        onClick = { onKeyboardLayoutModeChange(KeyboardLayoutMode.DVORAK) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("kb_layout_dvorak_pill")
+                    )
+                    Sl8OptionPill(
+                        label = "AZERTY",
+                        selected = preferences.keyboardLayoutMode == KeyboardLayoutMode.AZERTY,
+                        onClick = { onKeyboardLayoutModeChange(KeyboardLayoutMode.AZERTY) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("kb_layout_azerty_pill")
                     )
                 }
 
@@ -1141,6 +1310,13 @@ private fun KeyboardLivePreviewBox(preferences: LauncherPreferences) {
         KeyboardHeightMode.STANDARD -> 34.dp
         KeyboardHeightMode.TALL -> 40.dp
     }
+    val previewKeyShape = remember(preferences.keyboardKeyShape) {
+        resolveKeyboardKeyShape(preferences.keyboardKeyShape)
+    }
+    val isUnderline = preferences.keyboardKeyShape == KeyboardKeyShape.UNDERLINE
+    val previewKeys = remember(preferences.keyboardLayoutMode) {
+        keyboardLetterRows(preferences.keyboardLayoutMode).first.take(4)
+    }
 
     Column(
         modifier = Modifier
@@ -1159,16 +1335,26 @@ private fun KeyboardLivePreviewBox(preferences: LauncherPreferences) {
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 listOf("sl8", "system", "node").forEachIndexed { idx, word ->
+                    val borderCol = if (idx == 0) palette.accentColor.copy(alpha = 0.7f) else palette.keyBorder
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .height(22.dp)
-                            .clip(RectangleShape)
+                            .clip(previewKeyShape)
                             .background(if (idx == 0) palette.submitBg else palette.actionKeyBg)
-                            .border(
-                                0.75.dp,
-                                if (idx == 0) palette.accentColor.copy(alpha = 0.7f) else palette.keyBorder,
-                                RectangleShape
+                            .then(
+                                if (isUnderline) {
+                                    Modifier.drawBehind {
+                                        drawLine(
+                                            color = borderCol,
+                                            start = Offset(2.dp.toPx(), size.height - 1.dp.toPx()),
+                                            end = Offset(size.width - 2.dp.toPx(), size.height - 1.dp.toPx()),
+                                            strokeWidth = 1.2.dp.toPx()
+                                        )
+                                    }
+                                } else {
+                                    Modifier.border(0.75.dp, borderCol, previewKeyShape)
+                                }
                             ),
                         contentAlignment = Alignment.Center
                     ) {
@@ -1193,9 +1379,22 @@ private fun KeyboardLivePreviewBox(preferences: LauncherPreferences) {
                         modifier = Modifier
                             .weight(1f)
                             .height(22.dp)
-                            .clip(RectangleShape)
+                            .clip(previewKeyShape)
                             .background(palette.actionKeyBg)
-                            .border(0.75.dp, palette.keyBorder, RectangleShape),
+                            .then(
+                                if (isUnderline) {
+                                    Modifier.drawBehind {
+                                        drawLine(
+                                            color = palette.keyBorder,
+                                            start = Offset(2.dp.toPx(), size.height - 1.dp.toPx()),
+                                            end = Offset(size.width - 2.dp.toPx(), size.height - 1.dp.toPx()),
+                                            strokeWidth = 1.2.dp.toPx()
+                                        )
+                                    }
+                                } else {
+                                    Modifier.border(0.75.dp, palette.keyBorder, previewKeyShape)
+                                }
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -1213,14 +1412,27 @@ private fun KeyboardLivePreviewBox(preferences: LauncherPreferences) {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            listOf("Q", "W", "E", "R").forEach { k ->
+            previewKeys.forEach { k ->
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .height(previewKeyHeight)
-                        .clip(RectangleShape)
+                        .clip(previewKeyShape)
                         .background(palette.keyBg)
-                        .border(0.75.dp, palette.keyBorder, RectangleShape),
+                        .then(
+                            if (isUnderline) {
+                                Modifier.drawBehind {
+                                    drawLine(
+                                        color = palette.keyBorder,
+                                        start = Offset(2.dp.toPx(), size.height - 1.dp.toPx()),
+                                        end = Offset(size.width - 2.dp.toPx(), size.height - 1.dp.toPx()),
+                                        strokeWidth = 1.2.dp.toPx()
+                                    )
+                                }
+                            } else {
+                                Modifier.border(0.75.dp, palette.keyBorder, previewKeyShape)
+                            }
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -1235,9 +1447,22 @@ private fun KeyboardLivePreviewBox(preferences: LauncherPreferences) {
                 modifier = Modifier
                     .weight(1.7f)
                     .height(previewKeyHeight)
-                    .clip(RectangleShape)
+                    .clip(previewKeyShape)
                     .background(palette.submitBg)
-                    .border(0.95.dp, palette.accentColor, RectangleShape),
+                    .then(
+                        if (isUnderline) {
+                            Modifier.drawBehind {
+                                drawLine(
+                                    color = palette.accentColor,
+                                    start = Offset(2.dp.toPx(), size.height - 1.dp.toPx()),
+                                    end = Offset(size.width - 2.dp.toPx(), size.height - 1.dp.toPx()),
+                                    strokeWidth = 1.5.dp.toPx()
+                                )
+                            }
+                        } else {
+                            Modifier.border(0.95.dp, palette.accentColor, previewKeyShape)
+                        }
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -1619,7 +1844,10 @@ fun TargetAppPickerSheet(
                     frostMode = preferences.keyboardFrostMode,
                     fontStyle = preferences.keyboardFontStyle,
                     showNumberRow = preferences.keyboardShowNumberRow,
-                    suggestionsEnabled = preferences.keyboardSuggestionsEnabled
+                    suggestionsEnabled = preferences.keyboardSuggestionsEnabled,
+                    soundProfile = preferences.keyboardSoundProfile,
+                    keyShape = preferences.keyboardKeyShape,
+                    layoutMode = preferences.keyboardLayoutMode
                 )
             }
         }

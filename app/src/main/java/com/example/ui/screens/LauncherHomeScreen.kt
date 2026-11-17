@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.appwidget.AppWidgetHostView
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
@@ -48,6 +50,7 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.AvailableWidgetProvider
 import com.example.model.AppIconOverride
 import com.example.model.ClockFontStyle
 import com.example.model.ClockScaleMode
@@ -60,8 +63,12 @@ import com.example.model.KeyboardFontStyle
 import com.example.model.KeyboardFrostMode
 import com.example.model.KeyboardHapticLevel
 import com.example.model.KeyboardHeightMode
+import com.example.model.KeyboardKeyShape
+import com.example.model.KeyboardLayoutMode
+import com.example.model.KeyboardSoundProfile
 import com.example.model.LauncherUiState
 import com.example.model.Sl8WallpaperPreset
+import com.example.model.Sl8WidgetEntry
 import com.example.model.SlotLocation
 import com.example.ui.components.AppContextSheet
 import com.example.ui.components.AppMatrixDrawer
@@ -72,9 +79,15 @@ import com.example.ui.components.IconOverridePickerSheet
 import com.example.ui.components.MappingsManagerSheet
 import com.example.ui.components.Sl8ControlSheet
 import com.example.ui.components.Sl8DefaultLauncherDialog
+import com.example.ui.components.Sl8FolderAddAppsSheet
+import com.example.ui.components.Sl8FolderAssignSheet
+import com.example.ui.components.Sl8FolderOverlay
+import com.example.ui.components.Sl8FolderTile
 import com.example.ui.components.Sl8HapticEngine
 import com.example.ui.components.Sl8HapticStrength
+import com.example.ui.components.Sl8HomeWidgetCard
 import com.example.ui.components.Sl8LockscreenOverlay
+import com.example.ui.components.Sl8WidgetPickerSheet
 import com.example.ui.components.TargetAppPickerSheet
 import com.example.ui.theme.BrushedSilver
 import com.example.ui.theme.ElectricCyan
@@ -152,6 +165,29 @@ fun LauncherHomeScreen(
     onSyncWeatherGps: () -> Unit = {},
     onSyncWeatherCity: (String) -> Unit = {},
     onWeatherClick: () -> Unit = onSyncWeatherGps,
+    onSetKeyboardSoundProfile: (KeyboardSoundProfile) -> Unit = {},
+    onSetKeyboardKeyShape: (KeyboardKeyShape) -> Unit = {},
+    onSetKeyboardLayoutMode: (KeyboardLayoutMode) -> Unit = {},
+    onOpenFolder: (String) -> Unit = {},
+    onCloseFolder: () -> Unit = {},
+    onCreateFolder: () -> Unit = {},
+    onRenameFolder: (String, String) -> Unit = { _, _ -> },
+    onDeleteFolder: (String) -> Unit = {},
+    onOpenFolderAssignPicker: (InstalledApp) -> Unit = {},
+    onCloseFolderAssignPicker: () -> Unit = {},
+    onAssignAppToFolder: (String, InstalledApp) -> Unit = { _, _ -> },
+    onCreateNewFolderWithApp: (InstalledApp) -> Unit = {},
+    onOpenFolderAddAppPicker: (String) -> Unit = {},
+    onCloseFolderAddAppPicker: () -> Unit = {},
+    onAddAppToFolder: (String, InstalledApp) -> Unit = { _, _ -> },
+    onRemoveAppFromFolder: (String, String) -> Unit = { _, _ -> },
+    availableWidgets: List<AvailableWidgetProvider> = emptyList(),
+    onOpenWidgetPicker: () -> Unit = {},
+    onCloseWidgetPicker: () -> Unit = {},
+    onSelectWidgetProvider: (AvailableWidgetProvider) -> Unit = {},
+    onResizeWidget: (Int) -> Unit = {},
+    onRemoveWidget: (Int) -> Unit = {},
+    widgetHostViewFactory: ((Sl8WidgetEntry) -> AppWidgetHostView?)? = null,
     modifier: Modifier = Modifier
 ) {
     val activeWallpaperPreset = (uiState as? LauncherUiState.Ready)?.preferences?.wallpaperPreset
@@ -292,14 +328,21 @@ fun LauncherHomeScreen(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        // Main Minimalist Home Grid (Zero-text icons)
+                        // Main Minimalist Home Grid (Widgets + Folders + Zero-text apps)
+                        val appLookup = remember(uiState.allApps) {
+                            uiState.allApps.associateBy { it.uniqueKey }
+                        }
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp)
                         ) {
-                            if (uiState.homeApps.isEmpty()) {
+                            val hasContent = uiState.homeApps.isNotEmpty() ||
+                                uiState.preferences.homeFolders.isNotEmpty() ||
+                                uiState.preferences.homeWidgets.isNotEmpty()
+
+                            if (!hasContent) {
                                 Column(
                                     modifier = Modifier.align(Alignment.Center),
                                     horizontalAlignment = Alignment.CenterHorizontally
@@ -333,6 +376,40 @@ fun LauncherHomeScreen(
                                         .fillMaxSize()
                                         .testTag("home_app_grid")
                                 ) {
+                                    if (uiState.preferences.homeWidgets.isNotEmpty()) {
+                                        items(
+                                            items = uiState.preferences.homeWidgets,
+                                            key = { "widget:${it.appWidgetId}" },
+                                            span = { GridItemSpan(maxLineSpan) }
+                                        ) { widget ->
+                                            Sl8HomeWidgetCard(
+                                                entry = widget,
+                                                hostViewFactory = widgetHostViewFactory,
+                                                onResizeWidget = { onResizeWidget(widget.appWidgetId) },
+                                                onRemoveWidget = { onRemoveWidget(widget.appWidgetId) }
+                                            )
+                                        }
+                                    }
+
+                                    if (uiState.preferences.homeFolders.isNotEmpty()) {
+                                        items(
+                                            items = uiState.preferences.homeFolders,
+                                            key = { "folder:${it.id}" }
+                                        ) { folder ->
+                                            val folderPreviewApps = folder.appKeys.mapNotNull { appLookup[it] }
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Sl8FolderTile(
+                                                    folder = folder,
+                                                    previewApps = folderPreviewApps,
+                                                    iconTone = uiState.preferences.iconTone,
+                                                    iconRenderMode = uiState.preferences.iconRenderMode,
+                                                    iconOverrides = uiState.preferences.iconOverrides,
+                                                    onTap = { onOpenFolder(folder.id) }
+                                                )
+                                            }
+                                        }
+                                    }
+
                                     items(
                                         items = uiState.homeApps,
                                         key = { it.uniqueKey }
@@ -423,7 +500,8 @@ fun LauncherHomeScreen(
                         onToggleHome = { onTogglePinHome(contextApp) },
                         onToggleDock = { onTogglePinDock(contextApp) },
                         onOpenAppInfo = { onOpenAppInfo(contextApp) },
-                        onDismiss = onDismissContextMenu
+                        onDismiss = onDismissContextMenu,
+                        onAddToFolder = { onOpenFolderAssignPicker(contextApp) }
                     )
                 }
 
@@ -468,7 +546,12 @@ fun LauncherHomeScreen(
                         onSyncWeatherGps = onSyncWeatherGps,
                         onSyncWeatherCity = onSyncWeatherCity,
                         onResetLayout = onResetLayout,
-                        onDismiss = onCloseSettings
+                        onDismiss = onCloseSettings,
+                        onKeyboardSoundProfileChange = onSetKeyboardSoundProfile,
+                        onKeyboardKeyShapeChange = onSetKeyboardKeyShape,
+                        onKeyboardLayoutModeChange = onSetKeyboardLayoutMode,
+                        onCreateFolder = onCreateFolder,
+                        onOpenWidgetPicker = onOpenWidgetPicker
                     )
                 }
 
@@ -505,6 +588,69 @@ fun LauncherHomeScreen(
                         currentOverride = uiState.preferences.iconOverrides[iconTarget.uniqueKey],
                         onSelectOverride = { ov -> onSetAppIconOverride(iconTarget, ov) },
                         onDismiss = onCloseIconOverridePicker
+                    )
+                }
+
+                // Open App Folder Modal Overlay
+                val activeFolder = uiState.openFolderId?.let { id ->
+                    uiState.preferences.homeFolders.firstOrNull { it.id == id }
+                }
+                if (activeFolder != null) {
+                    val appMap = remember(uiState.allApps) { uiState.allApps.associateBy { it.uniqueKey } }
+                    val resolvedApps = activeFolder.appKeys.mapNotNull { appMap[it] }
+                    Sl8FolderOverlay(
+                        folder = activeFolder,
+                        folderApps = resolvedApps,
+                        iconTone = uiState.preferences.iconTone,
+                        iconRenderMode = uiState.preferences.iconRenderMode,
+                        iconOverrides = uiState.preferences.iconOverrides,
+                        glowingSlotKey = uiState.glowingSlotKey,
+                        onAppTap = onAppTap,
+                        onRenameFolder = { newName -> onRenameFolder(activeFolder.id, newName) },
+                        onAddAppsClick = { onOpenFolderAddAppPicker(activeFolder.id) },
+                        onRemoveAppFromFolder = { key -> onRemoveAppFromFolder(activeFolder.id, key) },
+                        onDeleteFolder = { onDeleteFolder(activeFolder.id) },
+                        onDismiss = onCloseFolder
+                    )
+                }
+
+                // Assign App to Folder Picker (triggered from Context Menu)
+                val folderAssignApp = uiState.folderAssignTargetApp
+                if (folderAssignApp != null) {
+                    Sl8FolderAssignSheet(
+                        targetApp = folderAssignApp,
+                        folders = uiState.preferences.homeFolders,
+                        onSelectFolder = { folder -> onAssignAppToFolder(folder.id, folderAssignApp) },
+                        onCreateNewFolderWithApp = { onCreateNewFolderWithApp(folderAssignApp) },
+                        onDismiss = onCloseFolderAssignPicker
+                    )
+                }
+
+                // Add/Toggle Installed Apps Inside Open Folder
+                val addAppsFolder = uiState.folderAddAppTargetId?.let { id ->
+                    uiState.preferences.homeFolders.firstOrNull { it.id == id }
+                }
+                if (addAppsFolder != null) {
+                    Sl8FolderAddAppsSheet(
+                        folder = addAppsFolder,
+                        allApps = uiState.allApps,
+                        onToggleApp = { app, currentlyInFolder ->
+                            if (currentlyInFolder) {
+                                onRemoveAppFromFolder(addAppsFolder.id, app.uniqueKey)
+                            } else {
+                                onAddAppToFolder(addAppsFolder.id, app)
+                            }
+                        },
+                        onDismiss = onCloseFolderAddAppPicker
+                    )
+                }
+
+                // Home Screen Widget Picker Modal
+                if (uiState.isWidgetPickerOpen) {
+                    Sl8WidgetPickerSheet(
+                        providers = availableWidgets,
+                        onSelectProvider = onSelectWidgetProvider,
+                        onDismiss = onCloseWidgetPicker
                     )
                 }
 

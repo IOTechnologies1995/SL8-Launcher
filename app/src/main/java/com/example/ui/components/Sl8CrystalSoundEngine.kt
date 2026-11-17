@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.SoundPool
+import com.example.model.KeyboardSoundProfile
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
@@ -23,8 +24,8 @@ enum class Sl8KeySound {
 }
 
 /**
- * Low-latency polyphonic synthesizer that generates and caches short crystalline WAV chimes
- * and plays them via SoundPool for a futuristic keystroke feel without external audio assets.
+ * Low-latency polyphonic synthesizer that generates and caches short WAV soundscapes
+ * across multiple selectable profiles (Crystal, Mech, Quantum, Soft Tick) for zero-lag playback.
  */
 class Sl8CrystalSoundEngine private constructor(context: Context) {
 
@@ -39,12 +40,12 @@ class Sl8CrystalSoundEngine private constructor(context: Context) {
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
         SoundPool.Builder()
-            .setMaxStreams(6)
+            .setMaxStreams(8)
             .setAudioAttributes(attrs)
             .build()
     }.getOrNull()
 
-    private val soundIds = ConcurrentHashMap<Sl8KeySound, Int>()
+    private val soundIds = ConcurrentHashMap<Pair<KeyboardSoundProfile, Sl8KeySound>, Int>()
     private val loadedSoundIds = ConcurrentHashMap.newKeySet<Int>()
 
     @Volatile
@@ -60,13 +61,18 @@ class Sl8CrystalSoundEngine private constructor(context: Context) {
             }
         }
         executor.execute {
-            prepareCrystalSounds()
+            prepareAllProfiles()
         }
     }
 
-    fun play(sound: Sl8KeySound) {
+    fun play(
+        sound: Sl8KeySound,
+        profile: KeyboardSoundProfile = KeyboardSoundProfile.CRYSTAL
+    ) {
         val pool = soundPool ?: return
-        val id = soundIds[sound] ?: return
+        val id = soundIds[profile to sound]
+            ?: soundIds[KeyboardSoundProfile.CRYSTAL to sound]
+            ?: return
         if (!loadedSoundIds.contains(id)) return
         executor.execute {
             runCatching {
@@ -82,21 +88,61 @@ class Sl8CrystalSoundEngine private constructor(context: Context) {
         }
     }
 
-    private fun prepareCrystalSounds() {
+    private fun prepareAllProfiles() {
         val pool = soundPool ?: return
         runCatching {
-            val dir = File(appContext.cacheDir, "sl8_crystal_fx").apply { mkdirs() }
-            loadWave(pool, File(dir, "crystal_std_v1.wav"), Sl8KeySound.STANDARD) {
+            val dir = File(appContext.cacheDir, "sl8_sound_fx_v2").apply { mkdirs() }
+            // Crystal
+            loadWave(pool, File(dir, "crystal_std.wav"), KeyboardSoundProfile.CRYSTAL, Sl8KeySound.STANDARD) {
                 synthesizeCrystalTap()
             }
-            loadWave(pool, File(dir, "crystal_space_v1.wav"), Sl8KeySound.SPACE) {
+            loadWave(pool, File(dir, "crystal_space.wav"), KeyboardSoundProfile.CRYSTAL, Sl8KeySound.SPACE) {
                 synthesizeCrystalSpace()
             }
-            loadWave(pool, File(dir, "crystal_del_v1.wav"), Sl8KeySound.DELETE) {
+            loadWave(pool, File(dir, "crystal_del.wav"), KeyboardSoundProfile.CRYSTAL, Sl8KeySound.DELETE) {
                 synthesizeCrystalDelete()
             }
-            loadWave(pool, File(dir, "crystal_ret_v1.wav"), Sl8KeySound.RETURN) {
+            loadWave(pool, File(dir, "crystal_ret.wav"), KeyboardSoundProfile.CRYSTAL, Sl8KeySound.RETURN) {
                 synthesizeCrystalReturn()
+            }
+            // Mech
+            loadWave(pool, File(dir, "mech_std.wav"), KeyboardSoundProfile.MECH, Sl8KeySound.STANDARD) {
+                synthesizeMech(baseFreq = 210.0, clickFreq = 3100.0, decay = 0.0085)
+            }
+            loadWave(pool, File(dir, "mech_space.wav"), KeyboardSoundProfile.MECH, Sl8KeySound.SPACE) {
+                synthesizeMech(baseFreq = 138.0, clickFreq = 2100.0, decay = 0.0115)
+            }
+            loadWave(pool, File(dir, "mech_del.wav"), KeyboardSoundProfile.MECH, Sl8KeySound.DELETE) {
+                synthesizeMech(baseFreq = 175.0, clickFreq = 2650.0, decay = 0.009)
+            }
+            loadWave(pool, File(dir, "mech_ret.wav"), KeyboardSoundProfile.MECH, Sl8KeySound.RETURN) {
+                synthesizeMech(baseFreq = 152.0, clickFreq = 3400.0, decay = 0.013)
+            }
+            // Quantum
+            loadWave(pool, File(dir, "quantum_std.wav"), KeyboardSoundProfile.QUANTUM, Sl8KeySound.STANDARD) {
+                synthesizeQuantum(startFreq = 780.0, endFreq = 1480.0, durationSec = 0.028)
+            }
+            loadWave(pool, File(dir, "quantum_space.wav"), KeyboardSoundProfile.QUANTUM, Sl8KeySound.SPACE) {
+                synthesizeQuantum(startFreq = 360.0, endFreq = 580.0, durationSec = 0.036)
+            }
+            loadWave(pool, File(dir, "quantum_del.wav"), KeyboardSoundProfile.QUANTUM, Sl8KeySound.DELETE) {
+                synthesizeQuantum(startFreq = 1280.0, endFreq = 520.0, durationSec = 0.030)
+            }
+            loadWave(pool, File(dir, "quantum_ret.wav"), KeyboardSoundProfile.QUANTUM, Sl8KeySound.RETURN) {
+                synthesizeQuantum(startFreq = 640.0, endFreq = 1920.0, durationSec = 0.044)
+            }
+            // Soft Tick
+            loadWave(pool, File(dir, "tick_std.wav"), KeyboardSoundProfile.SOFT_TICK, Sl8KeySound.STANDARD) {
+                synthesizeSoftTick(freq = 1240.0, decay = 0.0028)
+            }
+            loadWave(pool, File(dir, "tick_space.wav"), KeyboardSoundProfile.SOFT_TICK, Sl8KeySound.SPACE) {
+                synthesizeSoftTick(freq = 820.0, decay = 0.0038)
+            }
+            loadWave(pool, File(dir, "tick_del.wav"), KeyboardSoundProfile.SOFT_TICK, Sl8KeySound.DELETE) {
+                synthesizeSoftTick(freq = 1020.0, decay = 0.0032)
+            }
+            loadWave(pool, File(dir, "tick_ret.wav"), KeyboardSoundProfile.SOFT_TICK, Sl8KeySound.RETURN) {
+                synthesizeSoftTick(freq = 1480.0, decay = 0.0042)
             }
         }
     }
@@ -104,6 +150,7 @@ class Sl8CrystalSoundEngine private constructor(context: Context) {
     private inline fun loadWave(
         pool: SoundPool,
         file: File,
+        profile: KeyboardSoundProfile,
         sound: Sl8KeySound,
         generator: () -> ShortArray
     ) {
@@ -112,7 +159,7 @@ class Sl8CrystalSoundEngine private constructor(context: Context) {
         }
         val sampleId = pool.load(file.absolutePath, 1)
         if (sampleId > 0) {
-            soundIds[sound] = sampleId
+            soundIds[profile to sound] = sampleId
         }
     }
 
@@ -199,6 +246,60 @@ class Sl8CrystalSoundEngine private constructor(context: Context) {
         return samples
     }
 
+    private fun synthesizeMech(baseFreq: Double, clickFreq: Double, decay: Double): ShortArray {
+        val durationSec = 0.036
+        val count = (SAMPLE_RATE * durationSec).toInt()
+        val samples = ShortArray(count)
+        var seed = 0x534C38
+        for (i in 0 until count) {
+            val t = i.toDouble() / SAMPLE_RATE
+            seed = seed * 1664525 + 1013904223
+            val noise = ((seed shr 16) and 0xFFFF) / 32768.0 - 1.0
+            val snapEnv = exp(-t / 0.0014)
+            val thockEnv = min(1.0, t / 0.0008) * exp(-t / decay)
+            val click = (sin(2.0 * PI * clickFreq * t) * 0.5 + noise * 0.5) * snapEnv * 0.65
+            val housing = (sin(2.0 * PI * baseFreq * t) * 0.72 + sin(2.0 * PI * (baseFreq * 2.1) * t) * 0.28) * thockEnv * 0.7
+            val mixed = (click + housing) * 0.58
+            samples[i] = (mixed * Short.MAX_VALUE).toInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                .toShort()
+        }
+        return samples
+    }
+
+    private fun synthesizeQuantum(startFreq: Double, endFreq: Double, durationSec: Double): ShortArray {
+        val count = (SAMPLE_RATE * durationSec).toInt()
+        val samples = ShortArray(count)
+        var phase = 0.0
+        for (i in 0 until count) {
+            val t = i.toDouble() / SAMPLE_RATE
+            val progress = i.toDouble() / count
+            val freq = startFreq + (endFreq - startFreq) * progress
+            phase += 2.0 * PI * freq / SAMPLE_RATE
+            val env = min(1.0, t / 0.0012) * exp(-t / (durationSec * 0.34))
+            val harmonic = (sin(phase) * 0.68 + sin(phase * 2.0) * 0.22 + sin(phase * 0.5) * 0.18) * env
+            samples[i] = (harmonic * 0.52 * Short.MAX_VALUE).toInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                .toShort()
+        }
+        return samples
+    }
+
+    private fun synthesizeSoftTick(freq: Double, decay: Double): ShortArray {
+        val durationSec = 0.018
+        val count = (SAMPLE_RATE * durationSec).toInt()
+        val samples = ShortArray(count)
+        for (i in 0 until count) {
+            val t = i.toDouble() / SAMPLE_RATE
+            val env = min(1.0, t / 0.0006) * exp(-t / decay)
+            val body = (sin(2.0 * PI * freq * t) * 0.75 + sin(2.0 * PI * (freq * 1.45) * t) * 0.25) * env
+            samples[i] = (body * 0.44 * Short.MAX_VALUE).toInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                .toShort()
+        }
+        return samples
+    }
+
     private fun writeWav(file: File, pcmSamples: ShortArray) {
         val dataSize = pcmSamples.size * 2
         val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
@@ -206,13 +307,13 @@ class Sl8CrystalSoundEngine private constructor(context: Context) {
             putInt(36 + dataSize)
             put("WAVE".toByteArray(Charsets.US_ASCII))
             put("fmt ".toByteArray(Charsets.US_ASCII))
-            putInt(16) // PCM chunk size
-            putShort(1) // PCM format
-            putShort(1) // Mono
+            putInt(16)
+            putShort(1)
+            putShort(1)
             putInt(SAMPLE_RATE)
-            putInt(SAMPLE_RATE * 2) // Byte rate
-            putShort(2) // Block align
-            putShort(16) // Bits per sample
+            putInt(SAMPLE_RATE * 2)
+            putShort(2)
+            putShort(16)
             put("data".toByteArray(Charsets.US_ASCII))
             putInt(dataSize)
         }.array()

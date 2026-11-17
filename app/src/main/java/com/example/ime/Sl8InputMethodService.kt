@@ -177,7 +177,10 @@ class Sl8InputMethodService :
                             showNumberRow = prefs.keyboardShowNumberRow,
                             suggestionsEnabled = prefs.keyboardSuggestionsEnabled,
                             suggestions = suggestions,
-                            onSuggestionSelected = { word -> applySuggestedWord(word) }
+                            onSuggestionSelected = { word -> applySuggestedWord(word) },
+                            soundProfile = prefs.keyboardSoundProfile,
+                            keyShape = prefs.keyboardKeyShape,
+                            layoutMode = prefs.keyboardLayoutMode
                         )
                     }
                 }

@@ -453,7 +453,10 @@ fun AppMatrixDrawer(
                         showNumberRow = preferences.keyboardShowNumberRow,
                         suggestionsEnabled = preferences.keyboardSuggestionsEnabled,
                         suggestions = drawerSuggestions,
-                        onSuggestionSelected = onReplaceSearchWord
+                        onSuggestionSelected = onReplaceSearchWord,
+                        soundProfile = preferences.keyboardSoundProfile,
+                        keyShape = preferences.keyboardKeyShape,
+                        layoutMode = preferences.keyboardLayoutMode
                     )
                 }
             }

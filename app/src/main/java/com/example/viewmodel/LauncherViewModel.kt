@@ -24,9 +24,14 @@ import com.example.model.KeyboardFontStyle
 import com.example.model.KeyboardFrostMode
 import com.example.model.KeyboardHapticLevel
 import com.example.model.KeyboardHeightMode
+import com.example.model.KeyboardKeyShape
+import com.example.model.KeyboardLayoutMode
+import com.example.model.KeyboardSoundProfile
 import com.example.model.LauncherUiState
 import com.example.model.ReassignRequest
+import com.example.model.Sl8AppFolder
 import com.example.model.Sl8WallpaperPreset
+import com.example.model.Sl8WidgetEntry
 import com.example.model.SlotLocation
 import com.example.ui.components.Sl8WordSuggester
 import kotlinx.coroutines.Dispatchers
@@ -69,7 +74,11 @@ class LauncherViewModel(
         val isLocked: Boolean = false,
         val isLockWallpaperActive: Boolean = false,
         val isVoiceListening: Boolean = false,
-        val isWeatherLoading: Boolean = false
+        val isWeatherLoading: Boolean = false,
+        val openFolderId: String? = null,
+        val folderAssignTargetApp: InstalledApp? = null,
+        val folderAddAppTargetId: String? = null,
+        val isWidgetPickerOpen: Boolean = false
     )
 
     private val interactionState = MutableStateFlow(
@@ -134,6 +143,10 @@ class LauncherViewModel(
             !ui.dismissedDefaultPrompt &&
             !ui.isSettingsOpen &&
             !ui.isMappingsOpen &&
+            !ui.isWidgetPickerOpen &&
+            ui.openFolderId == null &&
+            ui.folderAssignTargetApp == null &&
+            ui.folderAddAppTargetId == null &&
             ui.reassignTargetSlot == null &&
             ui.iconOverrideTargetApp == null
 
@@ -162,7 +175,11 @@ class LauncherViewModel(
             isLockWallpaperActive = ui.isLockWallpaperActive,
             searchCursorIndex = ui.searchCursorIndex.coerceIn(0, ui.searchQuery.length),
             isVoiceListening = ui.isVoiceListening,
-            isWeatherLoading = ui.isWeatherLoading
+            isWeatherLoading = ui.isWeatherLoading,
+            openFolderId = ui.openFolderId,
+            folderAssignTargetApp = ui.folderAssignTargetApp,
+            folderAddAppTargetId = ui.folderAddAppTargetId,
+            isWidgetPickerOpen = ui.isWidgetPickerOpen
         )
     }.stateIn(
         scope = viewModelScope,
@@ -201,6 +218,7 @@ class LauncherViewModel(
                 glowingSlotKey = null,
                 isDrawerOpen = false,
                 isKeyboardOpen = false,
+                openFolderId = null,
                 searchQuery = "",
                 searchCursorIndex = 0
             )
@@ -568,6 +586,18 @@ class LauncherViewModel(
         viewModelScope.launch { prefsRepository.setKeyboardHapticLevel(level) }
     }
 
+    fun setKeyboardSoundProfile(profile: KeyboardSoundProfile) {
+        viewModelScope.launch { prefsRepository.setKeyboardSoundProfile(profile) }
+    }
+
+    fun setKeyboardKeyShape(shape: KeyboardKeyShape) {
+        viewModelScope.launch { prefsRepository.setKeyboardKeyShape(shape) }
+    }
+
+    fun setKeyboardLayoutMode(mode: KeyboardLayoutMode) {
+        viewModelScope.launch { prefsRepository.setKeyboardLayoutMode(mode) }
+    }
+
     fun setKeyboardShowNumberRow(enabled: Boolean) {
         viewModelScope.launch { prefsRepository.setKeyboardShowNumberRow(enabled) }
     }
@@ -578,6 +608,170 @@ class LauncherViewModel(
 
     fun setKeyboardSwipeEnabled(enabled: Boolean) {
         viewModelScope.launch { prefsRepository.setKeyboardSwipeEnabled(enabled) }
+    }
+
+    // --- App Folders Management ---
+
+    fun openFolder(folderId: String) {
+        interactionState.value = interactionState.value.copy(
+            openFolderId = folderId,
+            contextMenuApp = null,
+            contextMenuSlotTarget = null
+        )
+    }
+
+    fun closeFolder() {
+        interactionState.value = interactionState.value.copy(
+            openFolderId = null,
+            folderAddAppTargetId = null
+        )
+    }
+
+    fun openFolderAssignPicker(app: InstalledApp) {
+        interactionState.value = interactionState.value.copy(
+            contextMenuApp = null,
+            contextMenuSlotTarget = null,
+            folderAssignTargetApp = app
+        )
+    }
+
+    fun closeFolderAssignPicker() {
+        interactionState.value = interactionState.value.copy(folderAssignTargetApp = null)
+    }
+
+    fun openFolderAddAppPicker(folderId: String) {
+        interactionState.value = interactionState.value.copy(folderAddAppTargetId = folderId)
+    }
+
+    fun closeFolderAddAppPicker() {
+        interactionState.value = interactionState.value.copy(folderAddAppTargetId = null)
+    }
+
+    fun createFolder(initialApp: InstalledApp? = null, openAfter: Boolean = true) {
+        viewModelScope.launch {
+            val prefs = prefsRepository.preferencesFlow.first()
+            val nextIndex = prefs.homeFolders.size + 1
+            val folderId = "fld_${System.currentTimeMillis()}_$nextIndex"
+            val folderName = initialApp?.glyphCategory?.name
+                ?.takeIf { it != "CUSTOM_EXTRACTED" }
+                ?: "FOLDER $nextIndex"
+            val newFolder = Sl8AppFolder(
+                id = folderId,
+                name = folderName,
+                appKeys = listOfNotNull(initialApp?.uniqueKey)
+            )
+            prefsRepository.setHomeFolders(prefs.homeFolders + newFolder)
+            interactionState.value = interactionState.value.copy(
+                isSettingsOpen = false,
+                folderAssignTargetApp = null,
+                openFolderId = if (openAfter) folderId else interactionState.value.openFolderId
+            )
+        }
+    }
+
+    fun assignAppToFolder(folderId: String, app: InstalledApp) {
+        interactionState.value = interactionState.value.copy(folderAssignTargetApp = null)
+        addAppToFolder(folderId, app)
+    }
+
+    fun addAppToFolder(folderId: String, app: InstalledApp) {
+        viewModelScope.launch {
+            val prefs = prefsRepository.preferencesFlow.first()
+            val updated = prefs.homeFolders.map { folder ->
+                if (folder.id == folderId && !folder.appKeys.contains(app.uniqueKey)) {
+                    folder.copy(appKeys = folder.appKeys + app.uniqueKey)
+                } else {
+                    folder
+                }
+            }
+            prefsRepository.setHomeFolders(updated)
+        }
+    }
+
+    fun removeAppFromFolder(folderId: String, appKey: String) {
+        viewModelScope.launch {
+            val prefs = prefsRepository.preferencesFlow.first()
+            val updated = prefs.homeFolders.map { folder ->
+                if (folder.id == folderId) {
+                    folder.copy(appKeys = folder.appKeys.filterNot { it == appKey })
+                } else {
+                    folder
+                }
+            }
+            prefsRepository.setHomeFolders(updated)
+        }
+    }
+
+    fun renameFolder(folderId: String, newName: String) {
+        val clean = newName.take(24)
+        viewModelScope.launch {
+            val prefs = prefsRepository.preferencesFlow.first()
+            val updated = prefs.homeFolders.map { folder ->
+                if (folder.id == folderId) folder.copy(name = clean) else folder
+            }
+            prefsRepository.setHomeFolders(updated)
+        }
+    }
+
+    fun deleteFolder(folderId: String) {
+        viewModelScope.launch {
+            val prefs = prefsRepository.preferencesFlow.first()
+            prefsRepository.setHomeFolders(prefs.homeFolders.filterNot { it.id == folderId })
+            if (interactionState.value.openFolderId == folderId) {
+                interactionState.value = interactionState.value.copy(
+                    openFolderId = null,
+                    folderAddAppTargetId = null
+                )
+            }
+        }
+    }
+
+    // --- Home Widgets Management ---
+
+    fun openWidgetPicker() {
+        interactionState.value = interactionState.value.copy(
+            isSettingsOpen = false,
+            isWidgetPickerOpen = true
+        )
+    }
+
+    fun closeWidgetPicker() {
+        interactionState.value = interactionState.value.copy(isWidgetPickerOpen = false)
+    }
+
+    fun addHomeWidget(entry: Sl8WidgetEntry) {
+        viewModelScope.launch {
+            val prefs = prefsRepository.preferencesFlow.first()
+            val updated = prefs.homeWidgets.filterNot { it.appWidgetId == entry.appWidgetId } + entry
+            prefsRepository.setHomeWidgets(updated)
+            interactionState.value = interactionState.value.copy(isWidgetPickerOpen = false)
+        }
+    }
+
+    fun cycleWidgetHeight(appWidgetId: Int) {
+        viewModelScope.launch {
+            val prefs = prefsRepository.preferencesFlow.first()
+            val updated = prefs.homeWidgets.map { widget ->
+                if (widget.appWidgetId == appWidgetId) {
+                    val nextHeight = when {
+                        widget.heightDp < 165 -> 196
+                        widget.heightDp < 235 -> 264
+                        else -> 136
+                    }
+                    widget.copy(heightDp = nextHeight)
+                } else {
+                    widget
+                }
+            }
+            prefsRepository.setHomeWidgets(updated)
+        }
+    }
+
+    fun removeHomeWidget(appWidgetId: Int) {
+        viewModelScope.launch {
+            val prefs = prefsRepository.preferencesFlow.first()
+            prefsRepository.setHomeWidgets(prefs.homeWidgets.filterNot { it.appWidgetId == appWidgetId })
+        }
     }
 
     fun setWallpaperPreset(preset: Sl8WallpaperPreset) {

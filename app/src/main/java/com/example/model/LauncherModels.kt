@@ -63,6 +63,27 @@ enum class KeyboardHapticLevel {
     SURGE
 }
 
+enum class KeyboardSoundProfile {
+    CRYSTAL,
+    MECH,
+    QUANTUM,
+    SOFT_TICK
+}
+
+enum class KeyboardKeyShape {
+    SHARP,
+    CHAMFER,
+    ROUNDED,
+    UNDERLINE
+}
+
+enum class KeyboardLayoutMode {
+    QWERTY,
+    COLEMAK,
+    DVORAK,
+    AZERTY
+}
+
 enum class Sl8WallpaperPreset {
     OBSIDIAN_HORIZON,
     CYBER_GRID,
@@ -70,6 +91,19 @@ enum class Sl8WallpaperPreset {
     MONOLITH_MESH,
     CUSTOM
 }
+
+data class Sl8AppFolder(
+    val id: String,
+    val name: String,
+    val appKeys: List<String>
+)
+
+data class Sl8WidgetEntry(
+    val appWidgetId: Int,
+    val providerComponent: String,
+    val label: String,
+    val heightDp: Int = 180
+)
 
 enum class GlyphCategory {
     PHONE,
@@ -139,6 +173,9 @@ data class LauncherPreferences(
     val keyboardFrostMode: KeyboardFrostMode = KeyboardFrostMode.FROSTED,
     val keyboardFontStyle: KeyboardFontStyle = KeyboardFontStyle.JETBRAINS_MONO,
     val keyboardHapticLevel: KeyboardHapticLevel = KeyboardHapticLevel.CRISP,
+    val keyboardSoundProfile: KeyboardSoundProfile = KeyboardSoundProfile.CRYSTAL,
+    val keyboardKeyShape: KeyboardKeyShape = KeyboardKeyShape.SHARP,
+    val keyboardLayoutMode: KeyboardLayoutMode = KeyboardLayoutMode.QWERTY,
     val keyboardShowNumberRow: Boolean = false,
     val keyboardSuggestionsEnabled: Boolean = true,
     val keyboardSwipeEnabled: Boolean = true,
@@ -162,7 +199,9 @@ data class LauncherPreferences(
     val clockShowSecondsBar: Boolean = true,
     val pinnedHomeKeys: List<String>? = null,
     val dockKeys: List<String>? = null,
-    val iconOverrides: Map<String, AppIconOverride> = emptyMap()
+    val iconOverrides: Map<String, AppIconOverride> = emptyMap(),
+    val homeFolders: List<Sl8AppFolder> = emptyList(),
+    val homeWidgets: List<Sl8WidgetEntry> = emptyList()
 )
 
 sealed interface LauncherUiState {
@@ -193,7 +232,11 @@ sealed interface LauncherUiState {
         val isLockWallpaperActive: Boolean = false,
         val searchCursorIndex: Int = searchQuery.length,
         val isVoiceListening: Boolean = false,
-        val isWeatherLoading: Boolean = false
+        val isWeatherLoading: Boolean = false,
+        val openFolderId: String? = null,
+        val folderAssignTargetApp: InstalledApp? = null,
+        val folderAddAppTargetId: String? = null,
+        val isWidgetPickerOpen: Boolean = false
     ) : LauncherUiState
 }
 

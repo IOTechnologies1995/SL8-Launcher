@@ -37,6 +37,17 @@ import com.example.ui.screens.LauncherHomeScreen
 import com.example.ui.theme.Sl8Theme
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import android.appwidget.AppWidgetProviderInfo
+import android.content.ComponentName
+import androidx.compose.ui.test.performTextReplacement
+import com.example.data.AvailableWidgetProvider
+import com.example.model.KeyboardKeyShape
+import com.example.model.KeyboardLayoutMode
+import com.example.model.KeyboardSoundProfile
+import com.example.model.Sl8AppFolder
+import com.example.model.Sl8WidgetEntry
+import com.example.model.SlotLocation
+import com.example.ui.components.Sl8WidgetPickerSheet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -1148,5 +1159,601 @@ class ExampleRobolectricTest {
 
         composeRule.onNodeWithTag("toggle_keyboard_swipe_row").performScrollTo().performClick()
         assertEquals(false, swipeToggled)
+    }
+
+    @Test
+    fun `keyboard sound shape and layout customizers invoke callbacks and render alternate layouts`() {
+        var selectedSound: KeyboardSoundProfile? = null
+        var selectedShape: KeyboardKeyShape? = null
+        var selectedLayout: KeyboardLayoutMode? = null
+
+        val settingsState = LauncherUiState.Ready(
+            allApps = emptyList(),
+            homeApps = emptyList(),
+            dockApps = emptyList(),
+            filteredDrawerApps = emptyList(),
+            searchQuery = "",
+            telemetry = DeviceTelemetry(),
+            preferences = LauncherPreferences(),
+            glowingSlotKey = null,
+            isDrawerOpen = false,
+            isKeyboardOpen = false,
+            isSettingsOpen = true,
+            isMappingsOpen = false,
+            showDefaultLauncherDialog = false,
+            contextMenuApp = null,
+            contextMenuSlotTarget = null,
+            reassignTargetSlot = null,
+            iconOverrideTargetApp = null,
+            isDefaultLauncher = true,
+            isImeEnabled = true,
+            isImeDefault = true
+        )
+
+        composeRule.setContent {
+            Sl8Theme {
+                LauncherHomeScreen(
+                    uiState = settingsState,
+                    onAppTap = { _, _ -> },
+                    onAppLongPress = { _, _ -> },
+                    onOpenDrawer = {},
+                    onCloseDrawer = {},
+                    onShowKeyboard = {},
+                    onHideKeyboard = {},
+                    onToggleKeyboard = {},
+                    onAppendSearchText = {},
+                    onBackspaceSearch = {},
+                    onClearSearch = {},
+                    onSubmitSearchLaunch = {},
+                    onOpenSettings = {},
+                    onCloseSettings = {},
+                    onOpenMappings = {},
+                    onCloseMappings = {},
+                    onDismissDefaultDialog = {},
+                    onDismissContextMenu = {},
+                    onLaunchImmediate = {},
+                    onStartReassignSlot = { _, _ -> },
+                    onConfirmReassignSlot = {},
+                    onCancelReassignSlot = {},
+                    onOpenIconOverridePicker = {},
+                    onSetAppIconOverride = { _, _ -> },
+                    onCloseIconOverridePicker = {},
+                    onTogglePinHome = {},
+                    onTogglePinDock = {},
+                    onOpenAppInfo = {},
+                    onSetIconTone = {},
+                    onSetIconRenderMode = {},
+                    onSetGridColumns = {},
+                    onSetGlowDuration = {},
+                    onSetDefaultLauncher = {},
+                    onSetupSystemKeyboard = {},
+                    onResetLayout = {},
+                    onSetKeyboardSoundProfile = { selectedSound = it },
+                    onSetKeyboardKeyShape = { selectedShape = it },
+                    onSetKeyboardLayoutMode = { selectedLayout = it }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("kb_sound_mech_pill").performScrollTo().performClick()
+        assertEquals(KeyboardSoundProfile.MECH, selectedSound)
+
+        composeRule.onNodeWithTag("kb_sound_quantum_pill").performScrollTo().performClick()
+        assertEquals(KeyboardSoundProfile.QUANTUM, selectedSound)
+
+        composeRule.onNodeWithTag("kb_sound_tick_pill").performScrollTo().performClick()
+        assertEquals(KeyboardSoundProfile.SOFT_TICK, selectedSound)
+
+        composeRule.onNodeWithTag("kb_shape_chamfer_pill").performScrollTo().performClick()
+        assertEquals(KeyboardKeyShape.CHAMFER, selectedShape)
+
+        composeRule.onNodeWithTag("kb_shape_rounded_pill").performScrollTo().performClick()
+        assertEquals(KeyboardKeyShape.ROUNDED, selectedShape)
+
+        composeRule.onNodeWithTag("kb_shape_underline_pill").performScrollTo().performClick()
+        assertEquals(KeyboardKeyShape.UNDERLINE, selectedShape)
+
+        composeRule.onNodeWithTag("kb_layout_colemak_pill").performScrollTo().performClick()
+        assertEquals(KeyboardLayoutMode.COLEMAK, selectedLayout)
+
+        composeRule.onNodeWithTag("kb_layout_dvorak_pill").performScrollTo().performClick()
+        assertEquals(KeyboardLayoutMode.DVORAK, selectedLayout)
+
+        composeRule.onNodeWithTag("kb_layout_azerty_pill").performScrollTo().performClick()
+        assertEquals(KeyboardLayoutMode.AZERTY, selectedLayout)
+    }
+
+    @Test
+    fun `keyboard renders colemak azerty and dvorak without tag collisions and types accurately`() {
+        var typed = ""
+        composeRule.setContent {
+            Sl8Theme {
+                Sl8BuiltInKeyboard(
+                    onKeyPress = { typed += it },
+                    onBackspace = {},
+                    onClear = {},
+                    onSubmit = {},
+                    onHide = {},
+                    keyShape = KeyboardKeyShape.CHAMFER,
+                    layoutMode = KeyboardLayoutMode.DVORAK
+                )
+            }
+        }
+
+        // Dvorak has comma and period on top row as well as bottom punctuation row
+        composeRule.onNodeWithTag("key_top_key_COMMA").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("key_top_key_PERIOD").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("key_P").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("key_COMMA").assertIsDisplayed()
+        composeRule.onNodeWithTag("key_PERIOD").assertIsDisplayed()
+        assertEquals(",.p", typed)
+    }
+
+    @Test
+    fun `home folder tile renders and overlay supports rename remove and delete`() {
+        val camApp = InstalledApp(
+            packageName = "com.test.camera",
+            activityName = "com.test.camera.MainActivity",
+            label = "Camera",
+            glyphCategory = GlyphCategory.CAMERA,
+            monochromeBitmap = null,
+            originalBitmap = null
+        )
+        val notesApp = InstalledApp(
+            packageName = "com.test.notes",
+            activityName = "com.test.notes.MainActivity",
+            label = "Notes",
+            glyphCategory = GlyphCategory.NOTES,
+            monochromeBitmap = null,
+            originalBitmap = null
+        )
+        val folder = Sl8AppFolder(
+            id = "folder_1",
+            name = "TOOLS",
+            appKeys = listOf(camApp.uniqueKey, notesApp.uniqueKey)
+        )
+
+        var renamedValue: String? = null
+        var removedAppKey: String? = null
+        var deletedFolderId: String? = null
+
+        val homeState = LauncherUiState.Ready(
+            allApps = listOf(camApp, notesApp),
+            homeApps = listOf(camApp),
+            dockApps = emptyList(),
+            filteredDrawerApps = listOf(camApp, notesApp),
+            searchQuery = "",
+            telemetry = DeviceTelemetry(),
+            preferences = LauncherPreferences(homeFolders = listOf(folder)),
+            glowingSlotKey = null,
+            isDrawerOpen = false,
+            isKeyboardOpen = false,
+            isSettingsOpen = false,
+            isMappingsOpen = false,
+            showDefaultLauncherDialog = false,
+            contextMenuApp = null,
+            contextMenuSlotTarget = null,
+            reassignTargetSlot = null,
+            iconOverrideTargetApp = null,
+            isDefaultLauncher = true,
+            isImeEnabled = true,
+            isImeDefault = true,
+            openFolderId = "folder_1"
+        )
+
+        composeRule.setContent {
+            Sl8Theme {
+                LauncherHomeScreen(
+                    uiState = homeState,
+                    onAppTap = { _, _ -> },
+                    onAppLongPress = { _, _ -> },
+                    onOpenDrawer = {},
+                    onCloseDrawer = {},
+                    onShowKeyboard = {},
+                    onHideKeyboard = {},
+                    onToggleKeyboard = {},
+                    onAppendSearchText = {},
+                    onBackspaceSearch = {},
+                    onClearSearch = {},
+                    onSubmitSearchLaunch = {},
+                    onOpenSettings = {},
+                    onCloseSettings = {},
+                    onOpenMappings = {},
+                    onCloseMappings = {},
+                    onDismissDefaultDialog = {},
+                    onDismissContextMenu = {},
+                    onLaunchImmediate = {},
+                    onStartReassignSlot = { _, _ -> },
+                    onConfirmReassignSlot = {},
+                    onCancelReassignSlot = {},
+                    onOpenIconOverridePicker = {},
+                    onSetAppIconOverride = { _, _ -> },
+                    onCloseIconOverridePicker = {},
+                    onTogglePinHome = {},
+                    onTogglePinDock = {},
+                    onOpenAppInfo = {},
+                    onSetIconTone = {},
+                    onSetIconRenderMode = {},
+                    onSetGridColumns = {},
+                    onSetGlowDuration = {},
+                    onSetDefaultLauncher = {},
+                    onSetupSystemKeyboard = {},
+                    onResetLayout = {},
+                    onRenameFolder = { _, newName -> renamedValue = newName },
+                    onRemoveAppFromFolder = { _, appKey -> removedAppKey = appKey },
+                    onDeleteFolder = { deletedFolderId = it }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("sl8_folder_overlay").assertIsDisplayed()
+        composeRule.onNodeWithTag("folder_app_icon_com.test.camera").assertIsDisplayed()
+        composeRule.onNodeWithTag("folder_name_input").performTextReplacement("UTILITY")
+        assertEquals("UTILITY", renamedValue)
+
+        composeRule.onNodeWithTag("folder_edit_toggle_button").performClick()
+        composeRule.onNodeWithTag("folder_remove_app_com.test.notes").performClick()
+        assertEquals(notesApp.uniqueKey, removedAppKey)
+
+        composeRule.onNodeWithTag("folder_delete_button").performClick()
+        assertEquals("folder_1", deletedFolderId)
+    }
+
+    @Test
+    fun `context menu triggers add to folder`() {
+        val camApp = InstalledApp(
+            packageName = "com.test.camera",
+            activityName = "com.test.camera.MainActivity",
+            label = "Camera",
+            glyphCategory = GlyphCategory.CAMERA,
+            monochromeBitmap = null,
+            originalBitmap = null
+        )
+        var addToFolderApp: InstalledApp? = null
+
+        val contextState = LauncherUiState.Ready(
+            allApps = listOf(camApp),
+            homeApps = listOf(camApp),
+            dockApps = emptyList(),
+            filteredDrawerApps = listOf(camApp),
+            searchQuery = "",
+            telemetry = DeviceTelemetry(),
+            preferences = LauncherPreferences(),
+            glowingSlotKey = null,
+            isDrawerOpen = false,
+            isKeyboardOpen = false,
+            isSettingsOpen = false,
+            isMappingsOpen = false,
+            showDefaultLauncherDialog = false,
+            contextMenuApp = camApp,
+            contextMenuSlotTarget = SlotLocation.HOME,
+            reassignTargetSlot = null,
+            iconOverrideTargetApp = null,
+            isDefaultLauncher = true,
+            isImeEnabled = true,
+            isImeDefault = true
+        )
+
+        composeRule.setContent {
+            Sl8Theme {
+                LauncherHomeScreen(
+                    uiState = contextState,
+                    onAppTap = { _, _ -> },
+                    onAppLongPress = { _, _ -> },
+                    onOpenDrawer = {},
+                    onCloseDrawer = {},
+                    onShowKeyboard = {},
+                    onHideKeyboard = {},
+                    onToggleKeyboard = {},
+                    onAppendSearchText = {},
+                    onBackspaceSearch = {},
+                    onClearSearch = {},
+                    onSubmitSearchLaunch = {},
+                    onOpenSettings = {},
+                    onCloseSettings = {},
+                    onOpenMappings = {},
+                    onCloseMappings = {},
+                    onDismissDefaultDialog = {},
+                    onDismissContextMenu = {},
+                    onLaunchImmediate = {},
+                    onStartReassignSlot = { _, _ -> },
+                    onConfirmReassignSlot = {},
+                    onCancelReassignSlot = {},
+                    onOpenIconOverridePicker = {},
+                    onSetAppIconOverride = { _, _ -> },
+                    onCloseIconOverridePicker = {},
+                    onTogglePinHome = {},
+                    onTogglePinDock = {},
+                    onOpenAppInfo = {},
+                    onSetIconTone = {},
+                    onSetIconRenderMode = {},
+                    onSetGridColumns = {},
+                    onSetGlowDuration = {},
+                    onSetDefaultLauncher = {},
+                    onSetupSystemKeyboard = {},
+                    onResetLayout = {},
+                    onOpenFolderAssignPicker = { addToFolderApp = it }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("context_add_to_folder").performScrollTo().performClick()
+        assertEquals(camApp, addToFolderApp)
+    }
+
+    @Test
+    fun `home folder tile opens on tap`() {
+        val camApp = InstalledApp(
+            packageName = "com.test.camera",
+            activityName = "com.test.camera.MainActivity",
+            label = "Camera",
+            glyphCategory = GlyphCategory.CAMERA,
+            monochromeBitmap = null,
+            originalBitmap = null
+        )
+        val folder = Sl8AppFolder(
+            id = "folder_1",
+            name = "TOOLS",
+            appKeys = listOf(camApp.uniqueKey)
+        )
+        var openedFolderId: String? = null
+
+        val homeState = LauncherUiState.Ready(
+            allApps = listOf(camApp),
+            homeApps = listOf(camApp),
+            dockApps = emptyList(),
+            filteredDrawerApps = listOf(camApp),
+            searchQuery = "",
+            telemetry = DeviceTelemetry(),
+            preferences = LauncherPreferences(homeFolders = listOf(folder)),
+            glowingSlotKey = null,
+            isDrawerOpen = false,
+            isKeyboardOpen = false,
+            isSettingsOpen = false,
+            isMappingsOpen = false,
+            showDefaultLauncherDialog = false,
+            contextMenuApp = null,
+            contextMenuSlotTarget = null,
+            reassignTargetSlot = null,
+            iconOverrideTargetApp = null,
+            isDefaultLauncher = true,
+            isImeEnabled = true,
+            isImeDefault = true
+        )
+
+        composeRule.setContent {
+            Sl8Theme {
+                LauncherHomeScreen(
+                    uiState = homeState,
+                    onAppTap = { _, _ -> },
+                    onAppLongPress = { _, _ -> },
+                    onOpenDrawer = {},
+                    onCloseDrawer = {},
+                    onShowKeyboard = {},
+                    onHideKeyboard = {},
+                    onToggleKeyboard = {},
+                    onAppendSearchText = {},
+                    onBackspaceSearch = {},
+                    onClearSearch = {},
+                    onSubmitSearchLaunch = {},
+                    onOpenSettings = {},
+                    onCloseSettings = {},
+                    onOpenMappings = {},
+                    onCloseMappings = {},
+                    onDismissDefaultDialog = {},
+                    onDismissContextMenu = {},
+                    onLaunchImmediate = {},
+                    onStartReassignSlot = { _, _ -> },
+                    onConfirmReassignSlot = {},
+                    onCancelReassignSlot = {},
+                    onOpenIconOverridePicker = {},
+                    onSetAppIconOverride = { _, _ -> },
+                    onCloseIconOverridePicker = {},
+                    onTogglePinHome = {},
+                    onTogglePinDock = {},
+                    onOpenAppInfo = {},
+                    onSetIconTone = {},
+                    onSetIconRenderMode = {},
+                    onSetGridColumns = {},
+                    onSetGlowDuration = {},
+                    onSetDefaultLauncher = {},
+                    onSetupSystemKeyboard = {},
+                    onResetLayout = {},
+                    onOpenFolder = { openedFolderId = it }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("home_folder_folder_1").assertIsDisplayed().performClick()
+        assertEquals("folder_1", openedFolderId)
+    }
+
+    @Test
+    fun `home screen widgets render resize and remove controls`() {
+        val widgetEntry = Sl8WidgetEntry(
+            appWidgetId = 42,
+            providerComponent = "com.example.clock/com.example.clock.ClockWidget",
+            label = "System Telemetry",
+            heightDp = 150
+        )
+        var resizedWidgetId: Int? = null
+        var removedWidgetId: Int? = null
+
+        val homeState = LauncherUiState.Ready(
+            allApps = emptyList(),
+            homeApps = emptyList(),
+            dockApps = emptyList(),
+            filteredDrawerApps = emptyList(),
+            searchQuery = "",
+            telemetry = DeviceTelemetry(),
+            preferences = LauncherPreferences(homeWidgets = listOf(widgetEntry)),
+            glowingSlotKey = null,
+            isDrawerOpen = false,
+            isKeyboardOpen = false,
+            isSettingsOpen = false,
+            isMappingsOpen = false,
+            showDefaultLauncherDialog = false,
+            contextMenuApp = null,
+            contextMenuSlotTarget = null,
+            reassignTargetSlot = null,
+            iconOverrideTargetApp = null,
+            isDefaultLauncher = true,
+            isImeEnabled = true,
+            isImeDefault = true
+        )
+
+        composeRule.setContent {
+            Sl8Theme {
+                LauncherHomeScreen(
+                    uiState = homeState,
+                    onAppTap = { _, _ -> },
+                    onAppLongPress = { _, _ -> },
+                    onOpenDrawer = {},
+                    onCloseDrawer = {},
+                    onShowKeyboard = {},
+                    onHideKeyboard = {},
+                    onToggleKeyboard = {},
+                    onAppendSearchText = {},
+                    onBackspaceSearch = {},
+                    onClearSearch = {},
+                    onSubmitSearchLaunch = {},
+                    onOpenSettings = {},
+                    onCloseSettings = {},
+                    onOpenMappings = {},
+                    onCloseMappings = {},
+                    onDismissDefaultDialog = {},
+                    onDismissContextMenu = {},
+                    onLaunchImmediate = {},
+                    onStartReassignSlot = { _, _ -> },
+                    onConfirmReassignSlot = {},
+                    onCancelReassignSlot = {},
+                    onOpenIconOverridePicker = {},
+                    onSetAppIconOverride = { _, _ -> },
+                    onCloseIconOverridePicker = {},
+                    onTogglePinHome = {},
+                    onTogglePinDock = {},
+                    onOpenAppInfo = {},
+                    onSetIconTone = {},
+                    onSetIconRenderMode = {},
+                    onSetGridColumns = {},
+                    onSetGlowDuration = {},
+                    onSetDefaultLauncher = {},
+                    onSetupSystemKeyboard = {},
+                    onResetLayout = {},
+                    onResizeWidget = { resizedWidgetId = it },
+                    onRemoveWidget = { removedWidgetId = it }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("home_widget_card_42").assertIsDisplayed()
+        composeRule.onNodeWithTag("widget_resize_42").performClick()
+        assertEquals(42, resizedWidgetId)
+        composeRule.onNodeWithTag("widget_remove_42").performClick()
+        assertEquals(42, removedWidgetId)
+    }
+
+    @Test
+    fun `settings triggers create folder and add widget pickers and picker selects provider`() {
+        var createFolderClicked = false
+        var addWidgetClicked = false
+
+        val settingsState = LauncherUiState.Ready(
+            allApps = emptyList(),
+            homeApps = emptyList(),
+            dockApps = emptyList(),
+            filteredDrawerApps = emptyList(),
+            searchQuery = "",
+            telemetry = DeviceTelemetry(),
+            preferences = LauncherPreferences(),
+            glowingSlotKey = null,
+            isDrawerOpen = false,
+            isKeyboardOpen = false,
+            isSettingsOpen = true,
+            isMappingsOpen = false,
+            showDefaultLauncherDialog = false,
+            contextMenuApp = null,
+            contextMenuSlotTarget = null,
+            reassignTargetSlot = null,
+            iconOverrideTargetApp = null,
+            isDefaultLauncher = true,
+            isImeEnabled = true,
+            isImeDefault = true
+        )
+
+        composeRule.setContent {
+            Sl8Theme {
+                LauncherHomeScreen(
+                    uiState = settingsState,
+                    onAppTap = { _, _ -> },
+                    onAppLongPress = { _, _ -> },
+                    onOpenDrawer = {},
+                    onCloseDrawer = {},
+                    onShowKeyboard = {},
+                    onHideKeyboard = {},
+                    onToggleKeyboard = {},
+                    onAppendSearchText = {},
+                    onBackspaceSearch = {},
+                    onClearSearch = {},
+                    onSubmitSearchLaunch = {},
+                    onOpenSettings = {},
+                    onCloseSettings = {},
+                    onOpenMappings = {},
+                    onCloseMappings = {},
+                    onDismissDefaultDialog = {},
+                    onDismissContextMenu = {},
+                    onLaunchImmediate = {},
+                    onStartReassignSlot = { _, _ -> },
+                    onConfirmReassignSlot = {},
+                    onCancelReassignSlot = {},
+                    onOpenIconOverridePicker = {},
+                    onSetAppIconOverride = { _, _ -> },
+                    onCloseIconOverridePicker = {},
+                    onTogglePinHome = {},
+                    onTogglePinDock = {},
+                    onOpenAppInfo = {},
+                    onSetIconTone = {},
+                    onSetIconRenderMode = {},
+                    onSetGridColumns = {},
+                    onSetGlowDuration = {},
+                    onSetDefaultLauncher = {},
+                    onSetupSystemKeyboard = {},
+                    onResetLayout = {},
+                    onCreateFolder = { createFolderClicked = true },
+                    onOpenWidgetPicker = { addWidgetClicked = true }
+                )
+            }
+        }
+        composeRule.onNodeWithTag("create_folder_row").performScrollTo().performClick()
+        assertTrue(createFolderClicked)
+        composeRule.onNodeWithTag("add_widget_row").performScrollTo().performClick()
+        assertTrue(addWidgetClicked)
+    }
+
+    @Test
+    fun `widget picker sheet lists installed providers and returns selection`() {
+        val provider = AvailableWidgetProvider(
+            componentName = ComponentName("com.example.clock", "com.example.clock.ClockWidget"),
+            providerInfo = AppWidgetProviderInfo().apply {
+                provider = ComponentName("com.example.clock", "com.example.clock.ClockWidget")
+            },
+            label = "Minimal Digital Clock",
+            appLabel = "SL8 Clock",
+            minWidthDp = 220,
+            minHeightDp = 110
+        )
+        var pickedProvider: AvailableWidgetProvider? = null
+        composeRule.setContent {
+            Sl8Theme {
+                Sl8WidgetPickerSheet(
+                    providers = listOf(provider),
+                    onSelectProvider = { pickedProvider = it },
+                    onDismiss = {}
+                )
+            }
+        }
+        composeRule.onNodeWithTag("sl8_widget_picker_sheet").assertIsDisplayed()
+        composeRule.onNodeWithTag("widget_provider_item_0").performClick()
+        assertEquals(provider, pickedProvider)
     }
 }

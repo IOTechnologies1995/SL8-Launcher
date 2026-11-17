@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import android.net.Uri
 import com.example.model.AppIconOverride
 import com.example.model.ClockFontStyle
 import com.example.model.ClockScaleMode
@@ -23,8 +24,13 @@ import com.example.model.KeyboardFontStyle
 import com.example.model.KeyboardFrostMode
 import com.example.model.KeyboardHapticLevel
 import com.example.model.KeyboardHeightMode
+import com.example.model.KeyboardKeyShape
+import com.example.model.KeyboardLayoutMode
+import com.example.model.KeyboardSoundProfile
 import com.example.model.LauncherPreferences
+import com.example.model.Sl8AppFolder
 import com.example.model.Sl8WallpaperPreset
+import com.example.model.Sl8WidgetEntry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -44,6 +50,9 @@ class LauncherPreferencesRepository(private val context: Context) {
         val KEYBOARD_FROST_MODE = stringPreferencesKey("keyboard_frost_mode")
         val KEYBOARD_FONT_STYLE = stringPreferencesKey("keyboard_font_style")
         val KEYBOARD_HAPTIC_LEVEL = stringPreferencesKey("keyboard_haptic_level")
+        val KEYBOARD_SOUND_PROFILE = stringPreferencesKey("keyboard_sound_profile")
+        val KEYBOARD_KEY_SHAPE = stringPreferencesKey("keyboard_key_shape")
+        val KEYBOARD_LAYOUT_MODE = stringPreferencesKey("keyboard_layout_mode")
         val KEYBOARD_SHOW_NUMBER_ROW = booleanPreferencesKey("keyboard_show_number_row")
         val KEYBOARD_SUGGESTIONS_ENABLED = booleanPreferencesKey("keyboard_suggestions_enabled")
         val KEYBOARD_SWIPE_ENABLED = booleanPreferencesKey("keyboard_swipe_enabled")
@@ -68,6 +77,8 @@ class LauncherPreferencesRepository(private val context: Context) {
         val PINNED_HOME_KEYS = stringPreferencesKey("pinned_home_keys")
         val DOCK_KEYS = stringPreferencesKey("dock_keys")
         val ICON_OVERRIDES = stringPreferencesKey("icon_overrides")
+        val HOME_FOLDERS = stringPreferencesKey("home_folders")
+        val HOME_WIDGETS = stringPreferencesKey("home_widgets")
     }
 
     val preferencesFlow: Flow<LauncherPreferences> = context.sl8DataStore.data.map { prefs ->
@@ -110,6 +121,21 @@ class LauncherPreferencesRepository(private val context: Context) {
                 prefs[Keys.KEYBOARD_HAPTIC_LEVEL] ?: KeyboardHapticLevel.CRISP.name
             )
         }.getOrDefault(KeyboardHapticLevel.CRISP)
+        val keyboardSoundProfile = runCatching {
+            KeyboardSoundProfile.valueOf(
+                prefs[Keys.KEYBOARD_SOUND_PROFILE] ?: KeyboardSoundProfile.CRYSTAL.name
+            )
+        }.getOrDefault(KeyboardSoundProfile.CRYSTAL)
+        val keyboardKeyShape = runCatching {
+            KeyboardKeyShape.valueOf(
+                prefs[Keys.KEYBOARD_KEY_SHAPE] ?: KeyboardKeyShape.SHARP.name
+            )
+        }.getOrDefault(KeyboardKeyShape.SHARP)
+        val keyboardLayoutMode = runCatching {
+            KeyboardLayoutMode.valueOf(
+                prefs[Keys.KEYBOARD_LAYOUT_MODE] ?: KeyboardLayoutMode.QWERTY.name
+            )
+        }.getOrDefault(KeyboardLayoutMode.QWERTY)
         val keyboardShowNumberRow = prefs[Keys.KEYBOARD_SHOW_NUMBER_ROW] ?: false
         val keyboardSuggestionsEnabled = prefs[Keys.KEYBOARD_SUGGESTIONS_ENABLED] ?: true
         val keyboardSwipeEnabled = prefs[Keys.KEYBOARD_SWIPE_ENABLED] ?: true
@@ -151,6 +177,8 @@ class LauncherPreferencesRepository(private val context: Context) {
         }
 
         val overrides = decodeOverrides(prefs[Keys.ICON_OVERRIDES].orEmpty())
+        val homeFolders = decodeFolders(prefs[Keys.HOME_FOLDERS].orEmpty())
+        val homeWidgets = decodeWidgets(prefs[Keys.HOME_WIDGETS].orEmpty())
 
         LauncherPreferences(
             iconTone = tone,
@@ -164,6 +192,9 @@ class LauncherPreferencesRepository(private val context: Context) {
             keyboardFrostMode = keyboardFrostMode,
             keyboardFontStyle = keyboardFontStyle,
             keyboardHapticLevel = keyboardHapticLevel,
+            keyboardSoundProfile = keyboardSoundProfile,
+            keyboardKeyShape = keyboardKeyShape,
+            keyboardLayoutMode = keyboardLayoutMode,
             keyboardShowNumberRow = keyboardShowNumberRow,
             keyboardSuggestionsEnabled = keyboardSuggestionsEnabled,
             keyboardSwipeEnabled = keyboardSwipeEnabled,
@@ -187,7 +218,9 @@ class LauncherPreferencesRepository(private val context: Context) {
             clockShowSecondsBar = clockShowSecondsBar,
             pinnedHomeKeys = homeKeys,
             dockKeys = dockKeys,
-            iconOverrides = overrides
+            iconOverrides = overrides,
+            homeFolders = homeFolders,
+            homeWidgets = homeWidgets
         )
     }
 
@@ -233,6 +266,18 @@ class LauncherPreferencesRepository(private val context: Context) {
 
     suspend fun setKeyboardHapticLevel(level: KeyboardHapticLevel) {
         context.sl8DataStore.edit { it[Keys.KEYBOARD_HAPTIC_LEVEL] = level.name }
+    }
+
+    suspend fun setKeyboardSoundProfile(profile: KeyboardSoundProfile) {
+        context.sl8DataStore.edit { it[Keys.KEYBOARD_SOUND_PROFILE] = profile.name }
+    }
+
+    suspend fun setKeyboardKeyShape(shape: KeyboardKeyShape) {
+        context.sl8DataStore.edit { it[Keys.KEYBOARD_KEY_SHAPE] = shape.name }
+    }
+
+    suspend fun setKeyboardLayoutMode(mode: KeyboardLayoutMode) {
+        context.sl8DataStore.edit { it[Keys.KEYBOARD_LAYOUT_MODE] = mode.name }
     }
 
     suspend fun setKeyboardShowNumberRow(enabled: Boolean) {
@@ -334,11 +379,67 @@ class LauncherPreferencesRepository(private val context: Context) {
         }
     }
 
+    suspend fun setHomeFolders(folders: List<Sl8AppFolder>) {
+        context.sl8DataStore.edit { it[Keys.HOME_FOLDERS] = encodeFolders(folders) }
+    }
+
+    suspend fun setHomeWidgets(widgets: List<Sl8WidgetEntry>) {
+        context.sl8DataStore.edit { it[Keys.HOME_WIDGETS] = encodeWidgets(widgets) }
+    }
+
     suspend fun resetCuratedLayout() {
         context.sl8DataStore.edit {
             it.remove(Keys.PINNED_HOME_KEYS)
             it.remove(Keys.DOCK_KEYS)
             it.remove(Keys.ICON_OVERRIDES)
+            it.remove(Keys.HOME_FOLDERS)
+        }
+    }
+
+    private fun decodeFolders(raw: String): List<Sl8AppFolder> {
+        if (raw.isBlank()) return emptyList()
+        return raw.split(";").mapNotNull { entry ->
+            val parts = entry.split(",")
+            if (parts.size < 2) return@mapNotNull null
+            val id = Uri.decode(parts[0])
+            val name = Uri.decode(parts[1])
+            val keysRaw = parts.getOrNull(2).orEmpty()
+            val appKeys = if (keysRaw.isBlank()) {
+                emptyList()
+            } else {
+                keysRaw.split("~").filter { it.isNotBlank() }.map { Uri.decode(it) }.distinct()
+            }
+            if (id.isBlank()) null else Sl8AppFolder(id = id, name = name.ifBlank { "FOLDER" }, appKeys = appKeys)
+        }
+    }
+
+    private fun encodeFolders(folders: List<Sl8AppFolder>): String {
+        return folders.joinToString(";") { folder ->
+            val idEnc = Uri.encode(folder.id)
+            val nameEnc = Uri.encode(folder.name)
+            val keysEnc = folder.appKeys.distinct().joinToString("~") { Uri.encode(it) }
+            "$idEnc,$nameEnc,$keysEnc"
+        }
+    }
+
+    private fun decodeWidgets(raw: String): List<Sl8WidgetEntry> {
+        if (raw.isBlank()) return emptyList()
+        return raw.split(";").mapNotNull { entry ->
+            val parts = entry.split(",")
+            if (parts.size < 3) return@mapNotNull null
+            val id = parts[0].toIntOrNull() ?: return@mapNotNull null
+            val provider = Uri.decode(parts[1])
+            val label = Uri.decode(parts[2])
+            val heightDp = parts.getOrNull(3)?.toIntOrNull()?.coerceIn(96, 360) ?: 180
+            if (provider.isBlank()) null else Sl8WidgetEntry(id, provider, label, heightDp)
+        }
+    }
+
+    private fun encodeWidgets(widgets: List<Sl8WidgetEntry>): String {
+        return widgets.joinToString(";") { widget ->
+            val provEnc = Uri.encode(widget.providerComponent)
+            val labelEnc = Uri.encode(widget.label)
+            "${widget.appWidgetId},$provEnc,$labelEnc,${widget.heightDp}"
         }
     }
 
