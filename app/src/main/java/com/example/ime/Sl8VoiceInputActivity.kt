@@ -42,7 +42,8 @@ class Sl8SpeechController(
     private val context: Context,
     private val onListeningChanged: (Boolean) -> Unit,
     private val onFinalText: (String) -> Unit,
-    private val onErrorOrUnavailable: () -> Unit
+    private val onErrorOrUnavailable: () -> Unit,
+    private val onErrorCode: ((Int) -> Unit)? = null
 ) {
     private var recognizer: SpeechRecognizer? = null
 
@@ -83,6 +84,7 @@ class Sl8SpeechController(
             override fun onError(error: Int) {
                 onListeningChanged(false)
                 destroy()
+                onErrorCode?.invoke(error)
             }
 
             override fun onResults(results: Bundle?) {
@@ -91,6 +93,8 @@ class Sl8SpeechController(
                 val text = matches?.firstOrNull().orEmpty().trim()
                 if (text.isNotEmpty()) {
                     onFinalText(text)
+                } else {
+                    onErrorCode?.invoke(SpeechRecognizer.ERROR_NO_MATCH)
                 }
                 destroy()
             }
@@ -178,9 +182,6 @@ class Sl8VoiceInputActivity : ComponentActivity() {
             context = this,
             onListeningChanged = { active ->
                 Sl8VoiceBus.setListening(active)
-                if (!active && speechController == null) {
-                    finish()
-                }
             },
             onFinalText = { text ->
                 Sl8VoiceBus.emitResult(text)
@@ -189,6 +190,10 @@ class Sl8VoiceInputActivity : ComponentActivity() {
             },
             onErrorOrUnavailable = {
                 launchRecognizerFallback()
+            },
+            onErrorCode = {
+                Sl8VoiceBus.setListening(false)
+                finish()
             }
         )
         speechController = controller

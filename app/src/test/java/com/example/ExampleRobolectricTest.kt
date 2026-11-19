@@ -6,8 +6,12 @@ import android.content.Context
 import android.view.KeyEvent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -821,5 +825,88 @@ class ExampleRobolectricTest {
         composeRule.onNodeWithTag("dialog_set_lockscreen_button").assertDoesNotExist()
         composeRule.onNodeWithTag("dialog_iconset_default").performClick()
         assertEquals(IconRenderMode.DEFAULT_ORIGINAL, selectedMode)
+    }
+
+    @Test
+    fun `keyboard keeps accepting touch input across page switches shift toggles suggestion shifts and touch cancel`() {
+        var typed = ""
+        var backspaceCount = 0
+        var showSuggestions by androidx.compose.runtime.mutableStateOf(false)
+
+        composeRule.setContent {
+            Sl8Theme {
+                Box(modifier = Modifier.size(width = 360.dp, height = 380.dp)) {
+                    Sl8BuiltInKeyboard(
+                        onKeyPress = { typed += it },
+                        onBackspace = { backspaceCount++ },
+                        onClear = { typed = "" },
+                        onSubmit = {},
+                        onHide = {},
+                        showShiftKey = true,
+                        showNumberRow = true,
+                        suggestionsEnabled = true,
+                        suggestions = if (showSuggestions) listOf("hello", "help", "hero") else emptyList(),
+                        onSuggestionSelected = { typed += "[$it]" }
+                    )
+                }
+            }
+        }
+
+        fun tapKeyByTouch(tag: String) {
+            composeRule.waitForIdle()
+            val surfaceBounds = composeRule.onNodeWithTag("keyboard_touch_surface").fetchSemanticsNode().boundsInRoot
+            val keyBounds = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            val localPos = keyBounds.center - surfaceBounds.topLeft
+            composeRule.onNodeWithTag("keyboard_touch_surface").performTouchInput {
+                down(pointerId = 0, position = localPos)
+                up(pointerId = 0)
+            }
+            composeRule.waitForIdle()
+        }
+
+        // 1. Initial typing right after composition & LaunchedEffect
+        tapKeyByTouch("key_H")
+        tapKeyByTouch("key_I")
+        assertEquals("hi", typed)
+
+        // 2. Toggle Shift -> type uppercase -> auto-returns to lowercase
+        composeRule.onNodeWithTag("key_shift").performTouchInput { click() }
+        composeRule.waitForIdle()
+        tapKeyByTouch("key_A")
+        tapKeyByTouch("key_B")
+        assertEquals("hiAb", typed)
+
+        // 3. Switch to SYMBOLS_1 (?123) -> type symbol -> switch back to ABC -> continue typing letters
+        composeRule.onNodeWithTag("key_mode_toggle").performTouchInput { click() }
+        composeRule.waitForIdle()
+        tapKeyByTouch("key_1")
+        composeRule.onNodeWithTag("key_mode_toggle").performTouchInput { click() }
+        composeRule.waitForIdle()
+        tapKeyByTouch("key_Z")
+        assertEquals("hiAb1z", typed)
+
+        // 4. Suggestion bar pops in above keyboard (shifts vertical bounds) -> touch must still work
+        showSuggestions = true
+        composeRule.waitForIdle()
+        tapKeyByTouch("key_K")
+        assertEquals("hiAb1zk", typed)
+
+        // 5. Simulate OS gesture CANCEL mid-touch (palm rejection / back swipe) -> subsequent taps must work
+        val surfaceBounds = composeRule.onNodeWithTag("keyboard_touch_surface").fetchSemanticsNode().boundsInRoot
+        val keyMBounds = composeRule.onNodeWithTag("key_M").fetchSemanticsNode().boundsInRoot
+        val posM = keyMBounds.center - surfaceBounds.topLeft
+        composeRule.onNodeWithTag("keyboard_touch_surface").performTouchInput {
+            down(pointerId = 0, position = posM)
+            cancel()
+        }
+        composeRule.waitForIdle()
+        tapKeyByTouch("key_O")
+        assertEquals("hiAb1zko", typed)
+
+        // 6. Tapping Backspace via real touch must fire backspace without emitting adjacent 'm'
+        composeRule.onNodeWithTag("key_backspace").performTouchInput { click() }
+        composeRule.waitForIdle()
+        assertEquals(1, backspaceCount)
+        assertEquals("hiAb1zko", typed)
     }
 }

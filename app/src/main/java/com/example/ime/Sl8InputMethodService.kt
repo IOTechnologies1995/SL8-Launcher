@@ -68,6 +68,7 @@ class Sl8InputMethodService :
     private var suppressNextSelectionSyncUntilMs: Long = 0L
 
     private var speechController: Sl8SpeechController? = null
+    private var inputComposeView: ComposeView? = null
 
     override val lifecycle: Lifecycle
         get() = lifecycleRegistry
@@ -81,7 +82,7 @@ class Sl8InputMethodService :
     override fun onCreate() {
         super.onCreate()
         savedStateController.performRestore(null)
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+        lifecycleRegistry.currentState = Lifecycle.State.CREATED
 
         speechController = Sl8SpeechController(
             context = this,
@@ -101,8 +102,9 @@ class Sl8InputMethodService :
 
     override fun onCreateInputView(): View {
         configureFrostedWindow()
-        attachTreeOwners()
-        return ComposeView(this).apply {
+        ensureLifecycleResumed()
+        inputComposeView?.disposeComposition()
+        val composeView = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setViewTreeLifecycleOwner(this@Sl8InputMethodService)
             setViewTreeViewModelStoreOwner(this@Sl8InputMethodService)
@@ -195,16 +197,14 @@ class Sl8InputMethodService :
                 }
             }
         }
+        inputComposeView = composeView
+        return composeView
     }
 
     override fun onWindowShown() {
         super.onWindowShown()
         configureFrostedWindow()
-        attachTreeOwners()
-        if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.CREATED)) {
-            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
-            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
-        }
+        ensureLifecycleResumed()
     }
 
     override fun onWindowHidden() {
@@ -212,8 +212,14 @@ class Sl8InputMethodService :
         suggestionJob?.cancel()
         speechController?.stop()
         if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
-            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+            lifecycleRegistry.currentState = Lifecycle.State.CREATED
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (isInputViewShown) {
+            ensureLifecycleResumed()
         }
     }
 
@@ -221,7 +227,11 @@ class Sl8InputMethodService :
         suggestionJob?.cancel()
         speechController?.destroy()
         speechController = null
-        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+        inputComposeView?.disposeComposition()
+        inputComposeView = null
+        if (lifecycleRegistry.currentState != Lifecycle.State.DESTROYED) {
+            lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
+        }
         store.clear()
         super.onDestroy()
     }
@@ -235,6 +245,8 @@ class Sl8InputMethodService :
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        configureFrostedWindow()
+        ensureLifecycleResumed()
         refreshCursorContextImmediate()
     }
 
@@ -251,6 +263,15 @@ class Sl8InputMethodService :
             return
         }
         scheduleSuggestionSync()
+    }
+
+    private fun ensureLifecycleResumed() {
+        attachTreeOwners()
+        if (lifecycleRegistry.currentState != Lifecycle.State.DESTROYED &&
+            lifecycleRegistry.currentState != Lifecycle.State.RESUMED
+        ) {
+            lifecycleRegistry.currentState = Lifecycle.State.RESUMED
+        }
     }
 
     private fun configureFrostedWindow(blurRadius: Int = 28) {
@@ -270,7 +291,9 @@ class Sl8InputMethodService :
     private fun refreshCursorContextImmediate() {
         suggestionJob?.cancel()
         val ic = currentInputConnection
-        contextTextBeforeCursor = ic?.getTextBeforeCursor(64, 0)?.toString().orEmpty()
+        contextTextBeforeCursor = runCatching {
+            ic?.getTextBeforeCursor(64, 0)?.toString().orEmpty()
+        }.getOrDefault("")
     }
 
     private fun scheduleSuggestionSync() {
@@ -278,7 +301,9 @@ class Sl8InputMethodService :
         suggestionJob = lifecycleScope.launch {
             delay(25L)
             val ic = currentInputConnection
-            contextTextBeforeCursor = ic?.getTextBeforeCursor(64, 0)?.toString().orEmpty()
+            contextTextBeforeCursor = runCatching {
+                ic?.getTextBeforeCursor(64, 0)?.toString().orEmpty()
+            }.getOrDefault(contextTextBeforeCursor)
         }
     }
 
@@ -288,6 +313,11 @@ class Sl8InputMethodService :
             decor.setViewTreeViewModelStoreOwner(this)
             decor.setViewTreeSavedStateRegistryOwner(this)
         }
+        inputComposeView?.let { cv ->
+            cv.setViewTreeLifecycleOwner(this)
+            cv.setViewTreeViewModelStoreOwner(this)
+            cv.setViewTreeSavedStateRegistryOwner(this)
+        }
     }
 
     private fun commitKeyText(text: String) {
@@ -296,41 +326,45 @@ class Sl8InputMethodService :
         swipeAlternatives = emptyList()
         lastSwipedWord = null
 
-        // Auto-correct unambiguous spelling errors when space is pressed
-        if (text == " " && latestSpellCheckEnabled) {
-            val currentWord = Sl8WordSuggester.extractCurrentWord(contextTextBeforeCursor)
-            val correction = if (currentWord.length >= 2) {
-                Sl8WordSuggester.autoCorrectWord(currentWord)
-            } else {
-                null
+        runCatching {
+            // Auto-correct unambiguous spelling errors when space is pressed
+            if (text == " " && latestSpellCheckEnabled) {
+                val currentWord = Sl8WordSuggester.extractCurrentWord(contextTextBeforeCursor)
+                val correction = if (currentWord.length >= 2) {
+                    Sl8WordSuggester.autoCorrectWord(currentWord)
+                } else {
+                    null
+                }
+                if (correction != null && !correction.equals(currentWord, ignoreCase = true)) {
+                    ic.deleteSurroundingText(currentWord.length, 0)
+                    ic.commitText("$correction ", 1)
+                    contextTextBeforeCursor = (contextTextBeforeCursor.dropLast(currentWord.length) + "$correction ").takeLast(64)
+                    scheduleSuggestionSync()
+                    return
+                }
             }
-            if (correction != null && !correction.equals(currentWord, ignoreCase = true)) {
-                ic.deleteSurroundingText(currentWord.length, 0)
-                ic.commitText("$correction ", 1)
-                contextTextBeforeCursor = (contextTextBeforeCursor.dropLast(currentWord.length) + "$correction ").takeLast(64)
-                scheduleSuggestionSync()
-                return
-            }
-        }
 
-        ic.commitText(text, 1)
-        val optimistic = (contextTextBeforeCursor + text).takeLast(64)
-        contextTextBeforeCursor = optimistic
-        scheduleSuggestionSync()
+            ic.commitText(text, 1)
+            val optimistic = (contextTextBeforeCursor + text).takeLast(64)
+            contextTextBeforeCursor = optimistic
+            scheduleSuggestionSync()
+        }
     }
 
     private fun commitSwipedWord(word: String, alternatives: List<String>) {
         val ic = currentInputConnection ?: return
         suppressNextSelectionSyncUntilMs = System.currentTimeMillis() + 90L
-        val before = ic.getTextBeforeCursor(64, 0)?.toString().orEmpty()
-        val lastChar = before.lastOrNull()
-        val needsSpace = lastChar != null && !lastChar.isWhitespace() && lastChar !in listOf('(', '[', '"', '/')
-        val inserted = (if (needsSpace) " " else "") + word + " "
-        ic.commitText(inserted, 1)
-        lastSwipedWord = word
-        swipeAlternatives = alternatives
-        contextTextBeforeCursor = (before + inserted).takeLast(64)
-        scheduleSuggestionSync()
+        runCatching {
+            val before = ic.getTextBeforeCursor(64, 0)?.toString().orEmpty()
+            val lastChar = before.lastOrNull()
+            val needsSpace = lastChar != null && !lastChar.isWhitespace() && lastChar !in listOf('(', '[', '"', '/')
+            val inserted = (if (needsSpace) " " else "") + word + " "
+            ic.commitText(inserted, 1)
+            lastSwipedWord = word
+            swipeAlternatives = alternatives
+            contextTextBeforeCursor = (before + inserted).takeLast(64)
+            scheduleSuggestionSync()
+        }
     }
 
     private fun commitVoiceText(spoken: String) {
@@ -338,36 +372,40 @@ class Sl8InputMethodService :
         if (clean.isEmpty()) return
         val ic = currentInputConnection ?: return
         suppressNextSelectionSyncUntilMs = System.currentTimeMillis() + 90L
-        val before = ic.getTextBeforeCursor(64, 0)?.toString().orEmpty()
-        val lastChar = before.lastOrNull()
-        val needsSpace = lastChar != null && !lastChar.isWhitespace()
-        val inserted = (if (needsSpace) " " else "") + clean + " "
-        ic.commitText(inserted, 1)
-        swipeAlternatives = emptyList()
-        lastSwipedWord = null
-        contextTextBeforeCursor = (before + inserted).takeLast(64)
-        scheduleSuggestionSync()
+        runCatching {
+            val before = ic.getTextBeforeCursor(64, 0)?.toString().orEmpty()
+            val lastChar = before.lastOrNull()
+            val needsSpace = lastChar != null && !lastChar.isWhitespace()
+            val inserted = (if (needsSpace) " " else "") + clean + " "
+            ic.commitText(inserted, 1)
+            swipeAlternatives = emptyList()
+            lastSwipedWord = null
+            contextTextBeforeCursor = (before + inserted).takeLast(64)
+            scheduleSuggestionSync()
+        }
     }
 
     private fun applySuggestedWord(word: String) {
         val ic = currentInputConnection ?: return
         suppressNextSelectionSyncUntilMs = System.currentTimeMillis() + 90L
-        val before = ic.getTextBeforeCursor(64, 0)?.toString().orEmpty()
-        val currentToken = Sl8WordSuggester.extractCurrentWord(before)
-        if (currentToken.isNotEmpty()) {
-            ic.deleteSurroundingText(currentToken.length, 0)
-        } else {
-            val swiped = lastSwipedWord
-            if (swiped != null && before.trimEnd().endsWith(swiped, ignoreCase = true)) {
-                val trailingSpaces = before.length - before.trimEnd().length
-                val deleteLen = swiped.length + trailingSpaces
-                ic.deleteSurroundingText(deleteLen, 0)
+        runCatching {
+            val before = ic.getTextBeforeCursor(64, 0)?.toString().orEmpty()
+            val currentToken = Sl8WordSuggester.extractCurrentWord(before)
+            if (currentToken.isNotEmpty()) {
+                ic.deleteSurroundingText(currentToken.length, 0)
+            } else {
+                val swiped = lastSwipedWord
+                if (swiped != null && before.trimEnd().endsWith(swiped, ignoreCase = true)) {
+                    val trailingSpaces = before.length - before.trimEnd().length
+                    val deleteLen = swiped.length + trailingSpaces
+                    ic.deleteSurroundingText(deleteLen, 0)
+                }
             }
+            ic.commitText("$word ", 1)
+            swipeAlternatives = emptyList()
+            lastSwipedWord = null
+            refreshCursorContextImmediate()
         }
-        ic.commitText("$word ", 1)
-        swipeAlternatives = emptyList()
-        lastSwipedWord = null
-        refreshCursorContextImmediate()
     }
 
     private fun handleBackspace() {
@@ -375,16 +413,18 @@ class Sl8InputMethodService :
         suppressNextSelectionSyncUntilMs = System.currentTimeMillis() + 90L
         swipeAlternatives = emptyList()
         lastSwipedWord = null
-        val selected = ic.getSelectedText(0)
-        if (!TextUtils.isEmpty(selected)) {
-            ic.commitText("", 1)
-            refreshCursorContextImmediate()
-        } else {
-            ic.deleteSurroundingText(1, 0)
-            if (contextTextBeforeCursor.isNotEmpty()) {
-                contextTextBeforeCursor = contextTextBeforeCursor.dropLast(1)
+        runCatching {
+            val selected = ic.getSelectedText(0)
+            if (!TextUtils.isEmpty(selected)) {
+                ic.commitText("", 1)
+                refreshCursorContextImmediate()
+            } else {
+                ic.deleteSurroundingText(1, 0)
+                if (contextTextBeforeCursor.isNotEmpty()) {
+                    contextTextBeforeCursor = contextTextBeforeCursor.dropLast(1)
+                }
+                scheduleSuggestionSync()
             }
-            scheduleSuggestionSync()
         }
     }
 
@@ -393,18 +433,20 @@ class Sl8InputMethodService :
         suppressNextSelectionSyncUntilMs = System.currentTimeMillis() + 90L
         swipeAlternatives = emptyList()
         lastSwipedWord = null
-        val selected = ic.getSelectedText(0)
-        if (!TextUtils.isEmpty(selected)) {
-            ic.commitText("", 1)
-            refreshCursorContextImmediate()
-            return
+        runCatching {
+            val selected = ic.getSelectedText(0)
+            if (!TextUtils.isEmpty(selected)) {
+                ic.commitText("", 1)
+                refreshCursorContextImmediate()
+                return
+            }
+            val before = ic.getTextBeforeCursor(80, 0)?.toString().orEmpty()
+            if (before.isEmpty()) return
+            val count = Sl8WordSuggester.computeWordDeleteCount(before).coerceAtLeast(1)
+            ic.deleteSurroundingText(count, 0)
+            contextTextBeforeCursor = contextTextBeforeCursor.dropLast(count.coerceAtMost(contextTextBeforeCursor.length))
+            scheduleSuggestionSync()
         }
-        val before = ic.getTextBeforeCursor(80, 0)?.toString().orEmpty()
-        if (before.isEmpty()) return
-        val count = Sl8WordSuggester.computeWordDeleteCount(before).coerceAtLeast(1)
-        ic.deleteSurroundingText(count, 0)
-        contextTextBeforeCursor = contextTextBeforeCursor.dropLast(count.coerceAtMost(contextTextBeforeCursor.length))
-        scheduleSuggestionSync()
     }
 
     private fun moveCursor(delta: Int) {
@@ -413,19 +455,21 @@ class Sl8InputMethodService :
         suppressNextSelectionSyncUntilMs = System.currentTimeMillis() + 90L
         swipeAlternatives = emptyList()
         lastSwipedWord = null
-        val extracted = ic.getExtractedText(ExtractedTextRequest(), 0)
-        if (extracted != null) {
-            val len = extracted.text?.length ?: 0
-            val curPos = extracted.selectionEnd.coerceIn(0, len)
-            val nextPos = (curPos + delta).coerceIn(0, len)
-            ic.setSelection(nextPos, nextPos)
-        } else {
-            val keyCode = if (delta < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
-            repeat(kotlin.math.abs(delta)) {
-                sendDownUpKeyEvents(keyCode)
+        runCatching {
+            val extracted = ic.getExtractedText(ExtractedTextRequest(), 0)
+            if (extracted != null) {
+                val len = extracted.text?.length ?: 0
+                val curPos = extracted.selectionEnd.coerceIn(0, len)
+                val nextPos = (curPos + delta).coerceIn(0, len)
+                ic.setSelection(nextPos, nextPos)
+            } else {
+                val keyCode = if (delta < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+                repeat(kotlin.math.abs(delta)) {
+                    sendDownUpKeyEvents(keyCode)
+                }
             }
+            scheduleSuggestionSync()
         }
-        scheduleSuggestionSync()
     }
 
     private fun triggerVoiceInput() {
@@ -469,28 +513,32 @@ class Sl8InputMethodService :
         suppressNextSelectionSyncUntilMs = System.currentTimeMillis() + 90L
         swipeAlternatives = emptyList()
         lastSwipedWord = null
-        val before = ic.getTextBeforeCursor(200, 0)?.length ?: 0
-        if (before > 0) {
-            ic.deleteSurroundingText(before, 0)
+        runCatching {
+            val before = ic.getTextBeforeCursor(200, 0)?.length ?: 0
+            if (before > 0) {
+                ic.deleteSurroundingText(before, 0)
+            }
+            contextTextBeforeCursor = ""
         }
-        contextTextBeforeCursor = ""
     }
 
     private fun handleEnterAction() {
         val ic = currentInputConnection ?: return
-        val editorInfo = currentInputEditorInfo
-        val action = (editorInfo?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
-        val handled = when (action) {
-            EditorInfo.IME_ACTION_SEARCH,
-            EditorInfo.IME_ACTION_GO,
-            EditorInfo.IME_ACTION_SEND,
-            EditorInfo.IME_ACTION_NEXT,
-            EditorInfo.IME_ACTION_DONE -> ic.performEditorAction(action)
-            else -> false
-        }
-        if (!handled) {
-            ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
-            ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+        runCatching {
+            val editorInfo = currentInputEditorInfo
+            val action = (editorInfo?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
+            val handled = when (action) {
+                EditorInfo.IME_ACTION_SEARCH,
+                EditorInfo.IME_ACTION_GO,
+                EditorInfo.IME_ACTION_SEND,
+                EditorInfo.IME_ACTION_NEXT,
+                EditorInfo.IME_ACTION_DONE -> ic.performEditorAction(action)
+                else -> false
+            }
+            if (!handled) {
+                ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+                ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+            }
         }
     }
 

@@ -41,6 +41,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -55,7 +56,6 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -66,11 +66,11 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
-import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -124,16 +124,19 @@ private enum class KeyboardPage {
     SYMBOLS_2
 }
 
-private data class MultiTouchKeyDescriptor(
+private class MultiTouchKeySlot(
     val id: String,
-    val label: String,
-    val letterChar: Char?,
-    val rectInRoot: Rect
+    var label: String,
+    var letterChar: Char?,
+    var isNumberKey: Boolean,
+    var coords: LayoutCoordinates? = null
 )
 
 private data class ActiveFingerState(
     val pointerId: PointerId,
-    var currentKeyId: String?,
+    var currentSlotId: String?,
+    var lastLabel: String,
+    var lastIsNumberKey: Boolean,
     val startLocalPos: Offset,
     var isSwiping: Boolean = false,
     val localPoints: MutableList<Offset> = mutableListOf(),
@@ -348,30 +351,32 @@ private fun Modifier.sl8FastActionTouch(
                         launch {
                             delay(420L)
                             longPressed = true
-                            lp()
+                            runCatching { lp() }
                         }
                     }
 
                     var releasedInside = false
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) {
-                            val pos = change.position
-                            releasedInside = change.changedToUpIgnoreConsumed() &&
-                                pos.x >= -tolerancePx &&
-                                pos.x <= size.width + tolerancePx &&
-                                pos.y >= -tolerancePx &&
-                                pos.y <= size.height + tolerancePx
-                            change.consume()
-                            break
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                val pos = change.position
+                                releasedInside = change.changedToUp() &&
+                                    pos.x >= -tolerancePx &&
+                                    pos.x <= size.width + tolerancePx &&
+                                    pos.y >= -tolerancePx &&
+                                    pos.y <= size.height + tolerancePx
+                                change.consume()
+                                break
+                            }
                         }
+                    } finally {
+                        longPressJob?.cancel()
+                        latestOnPressed(false)
                     }
-
-                    longPressJob?.cancel()
-                    latestOnPressed(false)
                     if (releasedInside && !longPressed && latestEnabled) {
-                        latestOnTrigger()
+                        runCatching { latestOnTrigger() }
                     }
                 }
             }
@@ -784,15 +789,22 @@ fun Sl8BuiltInKeyboard(
 
             // Unified Multi-Finger Simultaneous Touch Engine for Number Row + Rows 1, 2, 3
             val canSwipeLetters = swipeEnabled && page == KeyboardPage.LETTERS && onSwipeWord != null
-            val keyDescriptors = remember { mutableStateMapOf<String, MultiTouchKeyDescriptor>() }
+            val keySlots = remember { LinkedHashMap<String, MultiTouchKeySlot>() }
             val pressedKeyIds = remember { mutableStateMapOf<String, Int>() }
             val swipeTrailPoints = remember { mutableStateListOf<Offset>() }
-            var gridRootOrigin by remember { mutableStateOf(Offset.Zero) }
-            var gridBoxSize by remember { mutableStateOf(IntSize.Zero) }
+            var surfaceCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
+            // Clear visual press highlights & swipe trails on mode change, NEVER clear keySlots
             LaunchedEffect(layoutMode, page, displayNumberRow) {
-                keyDescriptors.clear()
                 pressedKeyIds.clear()
+                swipeTrailPoints.clear()
+            }
+
+            DisposableEffect(Unit) {
+                onDispose {
+                    pressedKeyIds.clear()
+                    swipeTrailPoints.clear()
+                }
             }
 
             val latestCanSwipe by rememberUpdatedState(canSwipeLetters)
@@ -800,54 +812,55 @@ fun Sl8BuiltInKeyboard(
             val latestExtraVocab by rememberUpdatedState(extraVocabulary)
             val latestIsUpper by rememberUpdatedState(showShiftKey && isUpper)
             val latestShiftState by rememberUpdatedState(shiftState)
-            val latestEmitChar by rememberUpdatedState(::emitChar)
+            val latestEmitChar by rememberUpdatedState<(String) -> Unit> { raw -> emitChar(raw) }
             val latestOnKeyPress by rememberUpdatedState(onKeyPress)
-            val latestFireFeedback by rememberUpdatedState(::fireFeedback)
+            val latestFireFeedback by rememberUpdatedState<(Sl8KeySound, Sl8HapticStrength) -> Unit> { sound, haptic ->
+                fireFeedback(sound, haptic)
+            }
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("keyboard_touch_surface")
-                    .onGloballyPositioned { coords ->
-                        gridRootOrigin = coords.positionInRoot()
-                        gridBoxSize = coords.size
-                    }
+                    .onPlaced { coords -> surfaceCoords = coords }
+                    .onGloballyPositioned { coords -> surfaceCoords = coords }
                     .pointerInput(Unit) {
                         val swipeSlopPx = 20.dp.toPx()
                         val gapSnapRadiusPx = 14.dp.toPx()
 
-                        fun resolveKey(localPt: Offset): MultiTouchKeyDescriptor? {
-                            val rootPt = gridRootOrigin + localPt
-                            // 1. Exact rect hit
-                            keyDescriptors.values.firstOrNull { it.rectInRoot.contains(rootPt) }?.let {
-                                return it
-                            }
-                            // 2. Smart gap-snapping so landing on 4dp gaps never drops fast typing
-                            var closest: MultiTouchKeyDescriptor? = null
+                        fun resolveKey(localPt: Offset): MultiTouchKeySlot? {
+                            val gridCoords = surfaceCoords?.takeIf { it.isAttached } ?: return null
+                            var closest: MultiTouchKeySlot? = null
                             var bestDist = gapSnapRadiusPx
-                            for (desc in keyDescriptors.values) {
-                                val r = desc.rectInRoot
-                                val clampedX = rootPt.x.coerceIn(r.left, r.right)
-                                val clampedY = rootPt.y.coerceIn(r.top, r.bottom)
-                                val d = hypot(rootPt.x - clampedX, rootPt.y - clampedY)
+                            for (slot in keySlots.values) {
+                                val childCoords = slot.coords?.takeIf { it.isAttached } ?: continue
+                                val r = runCatching {
+                                    gridCoords.localBoundingBoxOf(childCoords, clipBounds = false)
+                                }.getOrNull() ?: continue
+                                if (r.contains(localPt)) {
+                                    return slot
+                                }
+                                val clampedX = localPt.x.coerceIn(r.left, r.right)
+                                val clampedY = localPt.y.coerceIn(r.top, r.bottom)
+                                val d = hypot(localPt.x - clampedX, localPt.y - clampedY)
                                 if (d < bestDist) {
                                     bestDist = d
-                                    closest = desc
+                                    closest = slot
                                 }
                             }
                             return closest
                         }
 
-                        fun incPress(keyId: String?) {
-                            if (keyId != null) {
-                                pressedKeyIds[keyId] = (pressedKeyIds[keyId] ?: 0) + 1
+                        fun incPress(slotId: String?) {
+                            if (slotId != null) {
+                                pressedKeyIds[slotId] = (pressedKeyIds[slotId] ?: 0) + 1
                             }
                         }
 
-                        fun decPress(keyId: String?) {
-                            if (keyId != null) {
-                                val next = (pressedKeyIds[keyId] ?: 0) - 1
-                                if (next <= 0) pressedKeyIds.remove(keyId) else pressedKeyIds[keyId] = next
+                        fun decPress(slotId: String?) {
+                            if (slotId != null) {
+                                val next = (pressedKeyIds[slotId] ?: 0) - 1
+                                if (next <= 0) pressedKeyIds.remove(slotId) else pressedKeyIds[slotId] = next
                             }
                         }
 
@@ -857,18 +870,41 @@ fun Sl8BuiltInKeyboard(
                         awaitPointerEventScope {
                             while (true) {
                                 val event = awaitPointerEvent(pass = PointerEventPass.Main)
+
+                                // Prune any orphaned pointers dropped without an UP event
+                                if (activeFingers.isNotEmpty()) {
+                                    val presentIds = HashSet<PointerId>(event.changes.size)
+                                    for (c in event.changes) presentIds.add(c.id)
+                                    val iter = activeFingers.entries.iterator()
+                                    while (iter.hasNext()) {
+                                        val entry = iter.next()
+                                        if (entry.key !in presentIds) {
+                                            decPress(entry.value.currentSlotId)
+                                            iter.remove()
+                                        }
+                                    }
+                                    if (activeFingers.isEmpty()) {
+                                        multiTouchBurstActive = false
+                                        swipeTrailPoints.clear()
+                                    }
+                                }
+
                                 for (change in event.changes) {
                                     val pid = change.id
                                     val wasDown = activeFingers.containsKey(pid)
 
                                     // Finger DOWN
                                     if (change.pressed && !wasDown) {
+                                        // Respect Shift/Clear/Backspace action keys that consumed this down event
+                                        if (change.isConsumed) continue
                                         val hit = resolveKey(change.position)
                                         if (hit != null) {
                                             change.consume()
                                             val finger = ActiveFingerState(
                                                 pointerId = pid,
-                                                currentKeyId = hit.id,
+                                                currentSlotId = hit.id,
+                                                lastLabel = hit.label,
+                                                lastIsNumberKey = hit.isNumberKey,
                                                 startLocalPos = change.position
                                             )
                                             finger.localPoints.add(change.position)
@@ -876,7 +912,9 @@ fun Sl8BuiltInKeyboard(
                                             activeFingers[pid] = finger
                                             incPress(hit.id)
                                             // Zero-latency instant feedback on pointer DOWN
-                                            latestFireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_TAP)
+                                            runCatching {
+                                                latestFireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_TAP)
+                                            }
 
                                             if (activeFingers.size > 1) {
                                                 // Simultaneous multi-finger typing: cancel any pending swipe immediately
@@ -927,61 +965,75 @@ fun Sl8BuiltInKeyboard(
                                         }
 
                                         // Update highlighted key if finger slides onto neighboring key (non-swipe)
-                                        if (!finger.isSwiping && hit != null && hit.id != finger.currentKeyId) {
-                                            decPress(finger.currentKeyId)
-                                            finger.currentKeyId = hit.id
+                                        if (!finger.isSwiping && hit != null && hit.id != finger.currentSlotId) {
+                                            decPress(finger.currentSlotId)
+                                            finger.currentSlotId = hit.id
+                                            finger.lastLabel = hit.label
+                                            finger.lastIsNumberKey = hit.isNumberKey
                                             incPress(hit.id)
                                         }
                                         continue
                                     }
 
-                                    // Finger UP
+                                    // Finger UP (or OS ACTION_CANCEL where change.isConsumed is already true)
+                                    val wasCancelled = !change.changedToUp()
                                     change.consume()
                                     activeFingers.remove(pid)
-                                    decPress(finger.currentKeyId)
+                                    decPress(finger.currentSlotId)
 
-                                    if (finger.isSwiping && finger.visitedChars.size >= 2) {
-                                        val w = gridBoxSize.width.toFloat().coerceAtLeast(1f)
-                                        val h = gridBoxSize.height.toFloat().coerceAtLeast(1f)
-                                        val normalizedPts = finger.localPoints.map { pt ->
-                                            (pt.x / w).coerceIn(0f, 1f) to (pt.y / h).coerceIn(0f, 1f)
-                                        }
-                                        val normalizedCenters = buildMap<Char, Pair<Float, Float>> {
-                                            keyDescriptors.values.forEach { d ->
-                                                val ch = d.letterChar ?: return@forEach
-                                                val c = d.rectInRoot.center - gridRootOrigin
-                                                put(ch, (c.x / w).coerceIn(0f, 1f) to (c.y / h).coerceIn(0f, 1f))
-                                            }
-                                        }
-                                        val matches = Sl8WordSuggester.decodeSwipePath(
-                                            visitedKeys = finger.visitedChars,
-                                            normalizedPoints = normalizedPts,
-                                            keyCenters = normalizedCenters,
-                                            extraVocabulary = latestExtraVocab,
-                                            limit = 3
-                                        ).map { word ->
-                                            if (latestIsUpper) {
-                                                if (latestShiftState == ShiftState.CAPS_LOCK) word.uppercase()
-                                                else word.replaceFirstChar { it.uppercase() }
+                                    if (!wasCancelled) {
+                                        runCatching {
+                                            if (finger.isSwiping && finger.visitedChars.size >= 2) {
+                                                val gridCoords = surfaceCoords?.takeIf { it.isAttached }
+                                                val w = (gridCoords?.size?.width ?: 1).toFloat().coerceAtLeast(1f)
+                                                val h = (gridCoords?.size?.height ?: 1).toFloat().coerceAtLeast(1f)
+                                                val normalizedPts = finger.localPoints.map { pt ->
+                                                    (pt.x / w).coerceIn(0f, 1f) to (pt.y / h).coerceIn(0f, 1f)
+                                                }
+                                                val normalizedCenters = buildMap<Char, Pair<Float, Float>> {
+                                                    if (gridCoords != null) {
+                                                        keySlots.values.forEach { s ->
+                                                            val ch = s.letterChar ?: return@forEach
+                                                            val childCoords = s.coords?.takeIf { it.isAttached } ?: return@forEach
+                                                            val r = runCatching {
+                                                                gridCoords.localBoundingBoxOf(childCoords, clipBounds = false)
+                                                            }.getOrNull() ?: return@forEach
+                                                            val c = r.center
+                                                            put(ch, (c.x / w).coerceIn(0f, 1f) to (c.y / h).coerceIn(0f, 1f))
+                                                        }
+                                                    }
+                                                }
+                                                val matches = Sl8WordSuggester.decodeSwipePath(
+                                                    visitedKeys = finger.visitedChars,
+                                                    normalizedPoints = normalizedPts,
+                                                    keyCenters = normalizedCenters,
+                                                    extraVocabulary = latestExtraVocab,
+                                                    limit = 3
+                                                ).map { word ->
+                                                    if (latestIsUpper) {
+                                                        if (latestShiftState == ShiftState.CAPS_LOCK) word.uppercase()
+                                                        else word.replaceFirstChar { it.uppercase() }
+                                                    } else {
+                                                        word
+                                                    }
+                                                }
+                                                val top = matches.firstOrNull()
+                                                if (!top.isNullOrEmpty()) {
+                                                    latestFireFeedback(Sl8KeySound.RETURN, Sl8HapticStrength.KEY_ACTION)
+                                                    latestOnSwipeWord?.invoke(top, matches)
+                                                    if (latestShiftState == ShiftState.SINGLE) {
+                                                        shiftState = ShiftState.OFF
+                                                    }
+                                                }
                                             } else {
-                                                word
-                                            }
-                                        }
-                                        val top = matches.firstOrNull()
-                                        if (!top.isNullOrEmpty()) {
-                                            latestFireFeedback(Sl8KeySound.RETURN, Sl8HapticStrength.KEY_ACTION)
-                                            latestOnSwipeWord?.invoke(top, matches)
-                                            if (latestShiftState == ShiftState.SINGLE) {
-                                                shiftState = ShiftState.OFF
-                                            }
-                                        }
-                                    } else {
-                                        val targetDesc = finger.currentKeyId?.let { keyDescriptors[it] }
-                                        if (targetDesc != null) {
-                                            if (targetDesc.id.startsWith("num_")) {
-                                                latestOnKeyPress(targetDesc.label)
-                                            } else {
-                                                latestEmitChar(targetDesc.label)
+                                                val liveSlot = finger.currentSlotId?.let { keySlots[it] }
+                                                val emitLabel = liveSlot?.label ?: finger.lastLabel
+                                                val isNum = liveSlot?.isNumberKey ?: finger.lastIsNumberKey
+                                                if (isNum) {
+                                                    latestOnKeyPress(emitLabel)
+                                                } else {
+                                                    latestEmitChar(emitLabel)
+                                                }
                                             }
                                         }
                                     }
@@ -1007,15 +1059,32 @@ fun Sl8BuiltInKeyboard(
                                 .testTag("keyboard_number_row"),
                             horizontalArrangement = Arrangement.spacedBy(keyGap)
                         ) {
-                            numberRowKeys.forEach { digit ->
-                                val keyId = "num_$digit"
+                            numberRowKeys.forEachIndexed { idx, digit ->
+                                val slotId = "num_$idx"
+                                val slot = keySlots.getOrPut(slotId) {
+                                    MultiTouchKeySlot(
+                                        id = slotId,
+                                        label = digit,
+                                        letterChar = null,
+                                        isNumberKey = true
+                                    )
+                                }
+                                slot.label = digit
+                                slot.letterChar = null
+                                slot.isNumberKey = true
+                                DisposableEffect(slotId) {
+                                    onDispose {
+                                        keySlots.remove(slotId)
+                                        pressedKeyIds.remove(slotId)
+                                    }
+                                }
                                 Sl8MultiTouchKeyCap(
                                     label = digit,
                                     keyHeight = numberKeyHeight,
                                     fontSizeSp = if (isLandscape) 12f else 13.5f,
                                     keyShape = keyShape,
                                     palette = palette,
-                                    isPressed = (pressedKeyIds[keyId] ?: 0) > 0,
+                                    isPressed = (pressedKeyIds[slotId] ?: 0) > 0,
                                     isActionStyle = true,
                                     onAccessibleClick = {
                                         fireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_TAP)
@@ -1023,14 +1092,8 @@ fun Sl8BuiltInKeyboard(
                                     },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .onGloballyPositioned { coords ->
-                                            keyDescriptors[keyId] = MultiTouchKeyDescriptor(
-                                                id = keyId,
-                                                label = digit,
-                                                letterChar = null,
-                                                rectInRoot = coords.boundsInRoot()
-                                            )
-                                        }
+                                        .onPlaced { coords -> slot.coords = coords }
+                                        .onGloballyPositioned { coords -> slot.coords = coords }
                                         .testTag(keyTestTag(digit))
                                 )
                             }
@@ -1046,7 +1109,24 @@ fun Sl8BuiltInKeyboard(
                             val letterChar = if (page == KeyboardPage.LETTERS) {
                                 key.firstOrNull()?.takeIf { it.isLetter() }?.lowercaseChar()
                             } else null
-                            val keyId = "r1_${idx}_$key"
+                            val slotId = "r1_$idx"
+                            val slot = keySlots.getOrPut(slotId) {
+                                MultiTouchKeySlot(
+                                    id = slotId,
+                                    label = key,
+                                    letterChar = letterChar,
+                                    isNumberKey = false
+                                )
+                            }
+                            slot.label = key
+                            slot.letterChar = letterChar
+                            slot.isNumberKey = false
+                            DisposableEffect(slotId) {
+                                onDispose {
+                                    keySlots.remove(slotId)
+                                    pressedKeyIds.remove(slotId)
+                                }
+                            }
                             val resolvedTag = if (page == KeyboardPage.LETTERS && letterChar == null) {
                                 "key_top_${keyTestTag(key)}"
                             } else {
@@ -1058,21 +1138,15 @@ fun Sl8BuiltInKeyboard(
                                 fontSizeSp = keyFontSize,
                                 keyShape = keyShape,
                                 palette = palette,
-                                isPressed = (pressedKeyIds[keyId] ?: 0) > 0,
+                                isPressed = (pressedKeyIds[slotId] ?: 0) > 0,
                                 onAccessibleClick = {
                                     fireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_TAP)
                                     emitChar(key)
                                 },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .onGloballyPositioned { coords ->
-                                        keyDescriptors[keyId] = MultiTouchKeyDescriptor(
-                                            id = keyId,
-                                            label = key,
-                                            letterChar = letterChar,
-                                            rectInRoot = coords.boundsInRoot()
-                                        )
-                                    }
+                                    .onPlaced { coords -> slot.coords = coords }
+                                    .onGloballyPositioned { coords -> slot.coords = coords }
                                     .testTag(resolvedTag)
                             )
                         }
@@ -1089,28 +1163,39 @@ fun Sl8BuiltInKeyboard(
                             val letterChar = if (page == KeyboardPage.LETTERS) {
                                 key.firstOrNull()?.takeIf { it.isLetter() }?.lowercaseChar()
                             } else null
-                            val keyId = "r2_${idx}_$key"
+                            val slotId = "r2_$idx"
+                            val slot = keySlots.getOrPut(slotId) {
+                                MultiTouchKeySlot(
+                                    id = slotId,
+                                    label = key,
+                                    letterChar = letterChar,
+                                    isNumberKey = false
+                                )
+                            }
+                            slot.label = key
+                            slot.letterChar = letterChar
+                            slot.isNumberKey = false
+                            DisposableEffect(slotId) {
+                                onDispose {
+                                    keySlots.remove(slotId)
+                                    pressedKeyIds.remove(slotId)
+                                }
+                            }
                             Sl8MultiTouchKeyCap(
                                 label = key,
                                 keyHeight = keyHeight,
                                 fontSizeSp = keyFontSize,
                                 keyShape = keyShape,
                                 palette = palette,
-                                isPressed = (pressedKeyIds[keyId] ?: 0) > 0,
+                                isPressed = (pressedKeyIds[slotId] ?: 0) > 0,
                                 onAccessibleClick = {
                                     fireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_TAP)
                                     emitChar(key)
                                 },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .onGloballyPositioned { coords ->
-                                        keyDescriptors[keyId] = MultiTouchKeyDescriptor(
-                                            id = keyId,
-                                            label = key,
-                                            letterChar = letterChar,
-                                            rectInRoot = coords.boundsInRoot()
-                                        )
-                                    }
+                                    .onPlaced { coords -> slot.coords = coords }
+                                    .onGloballyPositioned { coords -> slot.coords = coords }
                                     .testTag(keyTestTag(key))
                             )
                         }
@@ -1205,28 +1290,39 @@ fun Sl8BuiltInKeyboard(
                             val letterChar = if (page == KeyboardPage.LETTERS) {
                                 key.firstOrNull()?.takeIf { it.isLetter() }?.lowercaseChar()
                             } else null
-                            val keyId = "r3_${idx}_$key"
+                            val slotId = "r3_$idx"
+                            val slot = keySlots.getOrPut(slotId) {
+                                MultiTouchKeySlot(
+                                    id = slotId,
+                                    label = key,
+                                    letterChar = letterChar,
+                                    isNumberKey = false
+                                )
+                            }
+                            slot.label = key
+                            slot.letterChar = letterChar
+                            slot.isNumberKey = false
+                            DisposableEffect(slotId) {
+                                onDispose {
+                                    keySlots.remove(slotId)
+                                    pressedKeyIds.remove(slotId)
+                                }
+                            }
                             Sl8MultiTouchKeyCap(
                                 label = key,
                                 keyHeight = keyHeight,
                                 fontSizeSp = keyFontSize,
                                 keyShape = keyShape,
                                 palette = palette,
-                                isPressed = (pressedKeyIds[keyId] ?: 0) > 0,
+                                isPressed = (pressedKeyIds[slotId] ?: 0) > 0,
                                 onAccessibleClick = {
                                     fireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_TAP)
                                     emitChar(key)
                                 },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .onGloballyPositioned { coords ->
-                                        keyDescriptors[keyId] = MultiTouchKeyDescriptor(
-                                            id = keyId,
-                                            label = key,
-                                            letterChar = letterChar,
-                                            rectInRoot = coords.boundsInRoot()
-                                        )
-                                    }
+                                    .onPlaced { coords -> slot.coords = coords }
+                                    .onGloballyPositioned { coords -> slot.coords = coords }
                                     .testTag(keyTestTag(key))
                             )
                         }
@@ -1660,27 +1756,31 @@ private fun Sl8BackspaceKeyCap(
                             delay(380L)
                             didWordRepeat = true
                             while (true) {
-                                latestOnDownFeedback()
-                                latestOnBackspaceWord()
+                                runCatching {
+                                    latestOnDownFeedback()
+                                    latestOnBackspaceWord()
+                                }
                                 delay(165L)
                             }
                         }
 
                         var releasedNormally = false
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) {
-                                releasedNormally = change.changedToUpIgnoreConsumed()
-                                change.consume()
-                                break
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) {
+                                    releasedNormally = change.changedToUp()
+                                    change.consume()
+                                    break
+                                }
                             }
+                        } finally {
+                            repeatJob.cancel()
+                            isPressed = false
                         }
-
-                        repeatJob.cancel()
-                        isPressed = false
                         if (releasedNormally && !didWordRepeat) {
-                            latestOnBackspace()
+                            runCatching { latestOnBackspace() }
                         }
                     }
                 }
@@ -1754,45 +1854,49 @@ private fun Sl8SpaceKeyCap(
                     var consumedAsSlide = false
                     var releasedInside = false
 
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) {
-                            val pos = change.position
-                            releasedInside = change.changedToUpIgnoreConsumed() &&
-                                pos.x >= -tolerancePx &&
-                                pos.x <= size.width + tolerancePx &&
-                                pos.y >= -tolerancePx &&
-                                pos.y <= size.height + tolerancePx
-                            change.consume()
-                            break
-                        }
-
-                        val cursorCallback = latestOnMoveCursor
-                        if (cursorCallback != null) {
-                            val curX = change.position.x
-                            if (!consumedAsSlide && abs(curX - startX) >= slideStartThresholdPx) {
-                                consumedAsSlide = true
-                                isSlidingCursor = true
-                                lastStepX = startX
-                            }
-                            if (consumedAsSlide) {
-                                val deltaX = curX - lastStepX
-                                val steps = (deltaX / stepPx).toInt()
-                                if (steps != 0) {
-                                    cursorCallback(steps)
-                                    latestOnCursorTick()
-                                    lastStepX += steps * stepPx
-                                }
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                val pos = change.position
+                                releasedInside = change.changedToUp() &&
+                                    pos.x >= -tolerancePx &&
+                                    pos.x <= size.width + tolerancePx &&
+                                    pos.y >= -tolerancePx &&
+                                    pos.y <= size.height + tolerancePx
                                 change.consume()
+                                break
+                            }
+
+                            val cursorCallback = latestOnMoveCursor
+                            if (cursorCallback != null) {
+                                val curX = change.position.x
+                                if (!consumedAsSlide && abs(curX - startX) >= slideStartThresholdPx) {
+                                    consumedAsSlide = true
+                                    isSlidingCursor = true
+                                    lastStepX = startX
+                                }
+                                if (consumedAsSlide) {
+                                    val deltaX = curX - lastStepX
+                                    val steps = (deltaX / stepPx).toInt()
+                                    if (steps != 0) {
+                                        runCatching {
+                                            cursorCallback(steps)
+                                            latestOnCursorTick()
+                                        }
+                                        lastStepX += steps * stepPx
+                                    }
+                                    change.consume()
+                                }
                             }
                         }
+                    } finally {
+                        isPressed = false
+                        isSlidingCursor = false
                     }
-
-                    isPressed = false
-                    isSlidingCursor = false
                     if (!consumedAsSlide && releasedInside) {
-                        latestOnSpacePress()
+                        runCatching { latestOnSpacePress() }
                     }
                 }
             },
