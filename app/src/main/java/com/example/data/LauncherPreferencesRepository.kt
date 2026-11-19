@@ -1,6 +1,7 @@
 package com.example.data
 
 import android.content.Context
+import android.net.Uri
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -10,7 +11,6 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import android.net.Uri
 import com.example.model.AppIconOverride
 import com.example.model.ClockFontStyle
 import com.example.model.ClockScaleMode
@@ -55,6 +55,7 @@ class LauncherPreferencesRepository(private val context: Context) {
         val KEYBOARD_LAYOUT_MODE = stringPreferencesKey("keyboard_layout_mode")
         val KEYBOARD_SHOW_NUMBER_ROW = booleanPreferencesKey("keyboard_show_number_row")
         val KEYBOARD_SUGGESTIONS_ENABLED = booleanPreferencesKey("keyboard_suggestions_enabled")
+        val KEYBOARD_SPELLCHECK_ENABLED = booleanPreferencesKey("keyboard_spellcheck_enabled")
         val KEYBOARD_SWIPE_ENABLED = booleanPreferencesKey("keyboard_swipe_enabled")
         val WALLPAPER_PRESET = stringPreferencesKey("wallpaper_preset")
         val CUSTOM_WALLPAPER_PATH = stringPreferencesKey("custom_wallpaper_path")
@@ -67,7 +68,6 @@ class LauncherPreferencesRepository(private val context: Context) {
         val WEATHER_CODE = intPreferencesKey("weather_code")
         val WEATHER_IS_DAY = booleanPreferencesKey("weather_is_day")
         val WEATHER_UPDATED_MS = longPreferencesKey("weather_updated_ms")
-        val LOCKSCREEN_ENABLED = booleanPreferencesKey("lockscreen_enabled")
         val CLOCK_FONT_STYLE = stringPreferencesKey("clock_font_style")
         val CLOCK_TONE_MODE = stringPreferencesKey("clock_tone_mode")
         val CLOCK_SCALE_MODE = stringPreferencesKey("clock_scale_mode")
@@ -93,7 +93,7 @@ class LauncherPreferencesRepository(private val context: Context) {
         }.getOrDefault(IconRenderMode.MINIMAL_INTERPRETED)
 
         val columns = (prefs[Keys.GRID_COLUMNS] ?: 4).coerceIn(3, 5)
-        val glowMs = (prefs[Keys.GLOW_DURATION_MS] ?: 320L).coerceIn(180L, 600L)
+        val glowMs = (prefs[Keys.GLOW_DURATION_MS] ?: 280L).coerceIn(180L, 600L)
         val keyboardSoundEnabled = prefs[Keys.KEYBOARD_SOUND_ENABLED] ?: true
         val keyboardHapticEnabled = prefs[Keys.KEYBOARD_HAPTIC_ENABLED] ?: true
         val keyboardHeightMode = runCatching {
@@ -108,9 +108,9 @@ class LauncherPreferencesRepository(private val context: Context) {
         }.getOrDefault(KeyboardAccentMode.CYAN)
         val keyboardFrostMode = runCatching {
             KeyboardFrostMode.valueOf(
-                prefs[Keys.KEYBOARD_FROST_MODE] ?: KeyboardFrostMode.FROSTED.name
+                prefs[Keys.KEYBOARD_FROST_MODE] ?: KeyboardFrostMode.SHEER.name
             )
-        }.getOrDefault(KeyboardFrostMode.FROSTED)
+        }.getOrDefault(KeyboardFrostMode.SHEER)
         val keyboardFontStyle = runCatching {
             KeyboardFontStyle.valueOf(
                 prefs[Keys.KEYBOARD_FONT_STYLE] ?: KeyboardFontStyle.JETBRAINS_MONO.name
@@ -138,6 +138,7 @@ class LauncherPreferencesRepository(private val context: Context) {
         }.getOrDefault(KeyboardLayoutMode.QWERTY)
         val keyboardShowNumberRow = prefs[Keys.KEYBOARD_SHOW_NUMBER_ROW] ?: false
         val keyboardSuggestionsEnabled = prefs[Keys.KEYBOARD_SUGGESTIONS_ENABLED] ?: true
+        val keyboardSpellCheckEnabled = prefs[Keys.KEYBOARD_SPELLCHECK_ENABLED] ?: true
         val keyboardSwipeEnabled = prefs[Keys.KEYBOARD_SWIPE_ENABLED] ?: true
         val wallpaperPreset = runCatching {
             Sl8WallpaperPreset.valueOf(
@@ -145,7 +146,7 @@ class LauncherPreferencesRepository(private val context: Context) {
             )
         }.getOrDefault(Sl8WallpaperPreset.OBSIDIAN_HORIZON)
         val customWallpaperPath = prefs[Keys.CUSTOM_WALLPAPER_PATH]?.takeIf { it.isNotBlank() }
-        val weatherEnabled = prefs[Keys.WEATHER_ENABLED] ?: false
+        val weatherEnabled = prefs[Keys.WEATHER_ENABLED] ?: true
         val weatherUseFahrenheit = prefs[Keys.WEATHER_USE_FAHRENHEIT] ?: true
         val weatherCityName = prefs[Keys.WEATHER_CITY_NAME].orEmpty()
         val weatherLat = prefs[Keys.WEATHER_LAT]
@@ -154,7 +155,6 @@ class LauncherPreferencesRepository(private val context: Context) {
         val weatherCode = prefs[Keys.WEATHER_CODE]
         val weatherIsDay = prefs[Keys.WEATHER_IS_DAY] ?: true
         val weatherUpdatedMs = prefs[Keys.WEATHER_UPDATED_MS] ?: 0L
-        val lockscreenEnabled = prefs[Keys.LOCKSCREEN_ENABLED] ?: true
 
         val clockFontStyle = runCatching {
             ClockFontStyle.valueOf(prefs[Keys.CLOCK_FONT_STYLE] ?: ClockFontStyle.JURA.name)
@@ -197,6 +197,7 @@ class LauncherPreferencesRepository(private val context: Context) {
             keyboardLayoutMode = keyboardLayoutMode,
             keyboardShowNumberRow = keyboardShowNumberRow,
             keyboardSuggestionsEnabled = keyboardSuggestionsEnabled,
+            keyboardSpellCheckEnabled = keyboardSpellCheckEnabled,
             keyboardSwipeEnabled = keyboardSwipeEnabled,
             wallpaperPreset = wallpaperPreset,
             customWallpaperPath = customWallpaperPath,
@@ -209,7 +210,6 @@ class LauncherPreferencesRepository(private val context: Context) {
             weatherCode = weatherCode,
             weatherIsDay = weatherIsDay,
             weatherLastUpdatedMs = weatherUpdatedMs,
-            lockscreenEnabled = lockscreenEnabled,
             clockFontStyle = clockFontStyle,
             clockToneMode = clockToneMode,
             clockScaleMode = clockScaleMode,
@@ -288,6 +288,10 @@ class LauncherPreferencesRepository(private val context: Context) {
         context.sl8DataStore.edit { it[Keys.KEYBOARD_SUGGESTIONS_ENABLED] = enabled }
     }
 
+    suspend fun setKeyboardSpellCheckEnabled(enabled: Boolean) {
+        context.sl8DataStore.edit { it[Keys.KEYBOARD_SPELLCHECK_ENABLED] = enabled }
+    }
+
     suspend fun setKeyboardSwipeEnabled(enabled: Boolean) {
         context.sl8DataStore.edit { it[Keys.KEYBOARD_SWIPE_ENABLED] = enabled }
     }
@@ -329,10 +333,6 @@ class LauncherPreferencesRepository(private val context: Context) {
             it[Keys.WEATHER_IS_DAY] = isDay
             it[Keys.WEATHER_UPDATED_MS] = updatedAtMs
         }
-    }
-
-    suspend fun setLockscreenEnabled(enabled: Boolean) {
-        context.sl8DataStore.edit { it[Keys.LOCKSCREEN_ENABLED] = enabled }
     }
 
     suspend fun setClockFontStyle(style: ClockFontStyle) {

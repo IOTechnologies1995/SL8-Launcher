@@ -4,6 +4,8 @@ import android.appwidget.AppWidgetHostView
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -31,23 +34,36 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.AvailableWidgetProvider
@@ -74,10 +90,12 @@ import com.example.ui.components.AppContextSheet
 import com.example.ui.components.AppMatrixDrawer
 import com.example.ui.components.CyberDock
 import com.example.ui.components.GlowingAppIcon
+import com.example.ui.components.HomeSettingsSheet
 import com.example.ui.components.HudHeader
 import com.example.ui.components.IconOverridePickerSheet
+import com.example.ui.components.KeyboardSettingsSheet
 import com.example.ui.components.MappingsManagerSheet
-import com.example.ui.components.Sl8ControlSheet
+import com.example.ui.components.SingleColorGlyph
 import com.example.ui.components.Sl8DefaultLauncherDialog
 import com.example.ui.components.Sl8FolderAddAppsSheet
 import com.example.ui.components.Sl8FolderAssignSheet
@@ -86,16 +104,20 @@ import com.example.ui.components.Sl8FolderTile
 import com.example.ui.components.Sl8HapticEngine
 import com.example.ui.components.Sl8HapticStrength
 import com.example.ui.components.Sl8HomeWidgetCard
-import com.example.ui.components.Sl8LockscreenOverlay
 import com.example.ui.components.Sl8WidgetPickerSheet
 import com.example.ui.components.TargetAppPickerSheet
-import com.example.ui.theme.BrushedSilver
+import com.example.ui.theme.CyberWhite
+import com.example.ui.theme.CyanSubtle
 import com.example.ui.theme.ElectricCyan
+import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.ObsidianElevated
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.TitaniumSilver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.math.hypot
+import kotlin.math.roundToInt
 
 @Composable
 fun LauncherHomeScreen(
@@ -134,6 +156,10 @@ fun LauncherHomeScreen(
     onSetDefaultLauncher: () -> Unit,
     onSetupSystemKeyboard: () -> Unit,
     onResetLayout: () -> Unit,
+    onOpenKeyboardSettings: () -> Unit = {},
+    onCloseKeyboardSettings: () -> Unit = {},
+    onExpandNotificationShade: () -> Unit = {},
+    onMediaKey: (Int) -> Unit = {},
     onSetKeyboardSoundEnabled: (Boolean) -> Unit = {},
     onSetKeyboardHapticEnabled: (Boolean) -> Unit = {},
     onSetKeyboardHeightMode: (KeyboardHeightMode) -> Unit = {},
@@ -143,9 +169,7 @@ fun LauncherHomeScreen(
     onSetKeyboardHapticLevel: (KeyboardHapticLevel) -> Unit = {},
     onSetKeyboardShowNumberRow: (Boolean) -> Unit = {},
     onSetKeyboardSuggestionsEnabled: (Boolean) -> Unit = {},
-    onSetLockscreenEnabled: (Boolean) -> Unit = {},
-    onSetLockscreenWallpaper: () -> Unit = {},
-    onOpenSystemSecuritySettings: () -> Unit = {},
+    onSetKeyboardSpellCheckEnabled: (Boolean) -> Unit = {},
     onSetClockFontStyle: (ClockFontStyle) -> Unit = {},
     onSetClockToneMode: (ClockToneMode) -> Unit = {},
     onSetClockScaleMode: (ClockScaleMode) -> Unit = {},
@@ -153,7 +177,6 @@ fun LauncherHomeScreen(
     onSetClockShowDate: (Boolean) -> Unit = {},
     onSetClockShowSecondsBar: (Boolean) -> Unit = {},
     onReplaceSearchWord: (String) -> Unit = {},
-    onUnlockScreen: () -> Unit = {},
     onBackspaceSearchWord: () -> Unit = onBackspaceSearch,
     onMoveSearchCursor: (Int) -> Unit = {},
     onVoiceInputClick: (() -> Unit)? = null,
@@ -181,6 +204,8 @@ fun LauncherHomeScreen(
     onCloseFolderAddAppPicker: () -> Unit = {},
     onAddAppToFolder: (String, InstalledApp) -> Unit = { _, _ -> },
     onRemoveAppFromFolder: (String, String) -> Unit = { _, _ -> },
+    onMergeAppsIntoFolder: (InstalledApp, InstalledApp) -> Unit = { _, _ -> },
+    onMoveAppIntoFolder: (InstalledApp, String) -> Unit = { _, _ -> },
     availableWidgets: List<AvailableWidgetProvider> = emptyList(),
     onOpenWidgetPicker: () -> Unit = {},
     onCloseWidgetPicker: () -> Unit = {},
@@ -219,7 +244,7 @@ fun LauncherHomeScreen(
             .fillMaxSize()
             .background(ObsidianVoid)
     ) {
-        // Futuristic obsidian-titanium-cyan wallpaper layer (built-in themes or custom photo)
+        // Futuristic Cyber Wallpaper Layer
         val bitmapToRender = customWallpaperBitmap
         if (bitmapToRender != null) {
             Image(
@@ -248,17 +273,17 @@ fun LauncherHomeScreen(
             )
         }
 
-        // Contrast scrim ensuring razor-sharp legibility for HUD & monochrome silver/cyan icons
+        // High-contrast scrim ensuring crisp readability for white/cyan cyber HUD
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            ObsidianVoid.copy(alpha = 0.72f),
+                            ObsidianVoid.copy(alpha = 0.78f),
                             Color.Transparent,
-                            ObsidianVoid.copy(alpha = 0.55f),
-                            ObsidianVoid.copy(alpha = 0.90f)
+                            ObsidianVoid.copy(alpha = 0.56f),
+                            ObsidianVoid.copy(alpha = 0.92f)
                         )
                     )
                 )
@@ -281,12 +306,51 @@ fun LauncherHomeScreen(
             is LauncherUiState.Ready -> {
                 val context = LocalContext.current
                 val view = LocalView.current
+                val density = LocalDensity.current
                 val hapticEngine = remember(context) { Sl8HapticEngine.getInstance(context) }
                 val longPressLabel = stringResource(R.string.cd_home_long_press_settings)
+
+                // Drag-and-Drop Folder Creation State
+                var rootOrigin by remember { mutableStateOf(Offset.Zero) }
+                val appBoundsMap = remember { mutableStateMapOf<String, Rect>() }
+                val folderBoundsMap = remember { mutableStateMapOf<String, Rect>() }
+                var draggedApp by remember { mutableStateOf<InstalledApp?>(null) }
+                var dragPointerRoot by remember { mutableStateOf(Offset.Zero) }
+                var dragStartRoot by remember { mutableStateOf(Offset.Zero) }
+                var hoveredTargetAppKey by remember { mutableStateOf<String?>(null) }
+                var hoveredTargetFolderId by remember { mutableStateOf<String?>(null) }
+
+                val latestHomeApps by rememberUpdatedState(uiState.homeApps)
+                val latestOnMergeApps by rememberUpdatedState(onMergeAppsIntoFolder)
+                val latestOnMoveToFolder by rememberUpdatedState(onMoveAppIntoFolder)
+                val latestOnAppLongPress by rememberUpdatedState(onAppLongPress)
+                val latestOnOpenDrawer by rememberUpdatedState(onOpenDrawer)
+                val latestOnExpandNotifications by rememberUpdatedState(onExpandNotificationShade)
+
+                fun resolveHoverTarget(sourceKey: String, pointerRoot: Offset) {
+                    val folderHit = folderBoundsMap.entries.firstOrNull { (_, rect) ->
+                        rect.inflate(10f).contains(pointerRoot)
+                    }?.key
+                    if (folderHit != null) {
+                        hoveredTargetFolderId = folderHit
+                        hoveredTargetAppKey = null
+                        return
+                    }
+                    val appHit = appBoundsMap.entries.firstOrNull { (key, rect) ->
+                        key != sourceKey && rect.inflate(10f).contains(pointerRoot)
+                    }?.key
+                    hoveredTargetFolderId = null
+                    hoveredTargetAppKey = appHit
+                }
+
+                val dragDistanceThresholdPx = with(density) { 18.dp.toPx() }
 
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .onGloballyPositioned { coords ->
+                            rootOrigin = coords.positionInRoot()
+                        }
                         .semantics {
                             onLongClick(label = longPressLabel) {
                                 hapticEngine.trigger(Sl8HapticStrength.KEY_ACTION, view)
@@ -303,11 +367,25 @@ fun LauncherHomeScreen(
                             )
                         }
                         .pointerInput(Unit) {
-                            detectVerticalDragGestures { _, dragAmount ->
-                                if (dragAmount < -36f) {
-                                    onOpenDrawer(false)
+                            var cumulativeDragY = 0f
+                            var gestureDispatched = false
+                            detectVerticalDragGestures(
+                                onDragStart = {
+                                    cumulativeDragY = 0f
+                                    gestureDispatched = false
+                                },
+                                onVerticalDrag = { _, dragAmount ->
+                                    if (draggedApp != null || gestureDispatched) return@detectVerticalDragGestures
+                                    cumulativeDragY += dragAmount
+                                    if (cumulativeDragY < -44f) {
+                                        gestureDispatched = true
+                                        latestOnOpenDrawer(false)
+                                    } else if (cumulativeDragY > 44f) {
+                                        gestureDispatched = true
+                                        latestOnExpandNotifications()
+                                    }
                                 }
-                            }
+                            )
                         }
                         .testTag("home_long_press_surface"),
                     contentAlignment = Alignment.TopCenter
@@ -323,12 +401,38 @@ fun LauncherHomeScreen(
                             telemetry = uiState.telemetry,
                             preferences = uiState.preferences,
                             isWeatherLoading = uiState.isWeatherLoading,
-                            onWeatherClick = onWeatherClick
+                            onWeatherClick = onWeatherClick,
+                            onMediaKey = onMediaKey
                         )
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
 
-                        // Main Minimalist Home Grid (Widgets + Folders + Zero-text apps)
+                        // Drag-and-Drop Folder Status Banner
+                        if (draggedApp != null) {
+                            val bannerText = when {
+                                hoveredTargetFolderId != null -> stringResource(R.string.drag_hint_add_folder)
+                                hoveredTargetAppKey != null -> stringResource(R.string.drag_hint_create_folder)
+                                else -> stringResource(R.string.drag_hint_release_options)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                                    .background(CyanSubtle, RectangleShape)
+                                    .border(1.dp, ElectricCyan, RectangleShape)
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    .testTag("drag_folder_hint_banner"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = bannerText,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                                    color = ElectricCyan
+                                )
+                            }
+                        }
+
+                        // Main Sharp Rectangular Home Grid (Widgets + Folders + Draggable Apps)
                         val appLookup = remember(uiState.allApps) {
                             uiState.allApps.associateBy { it.uniqueKey }
                         }
@@ -357,7 +461,7 @@ fun LauncherHomeScreen(
                                     Text(
                                         text = stringResource(R.string.home_empty_title),
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = BrushedSilver
+                                        color = CyberWhite
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
@@ -369,9 +473,9 @@ fun LauncherHomeScreen(
                             } else {
                                 LazyVerticalGrid(
                                     columns = GridCells.Fixed(uiState.preferences.gridColumns),
-                                    contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp),
+                                    contentPadding = PaddingValues(top = 6.dp, bottom = 14.dp),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .testTag("home_app_grid")
@@ -397,13 +501,19 @@ fun LauncherHomeScreen(
                                             key = { "folder:${it.id}" }
                                         ) { folder ->
                                             val folderPreviewApps = folder.appKeys.mapNotNull { appLookup[it] }
-                                            Box(contentAlignment = Alignment.Center) {
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier.onGloballyPositioned { coords ->
+                                                    folderBoundsMap[folder.id] = coords.boundsInRoot()
+                                                }
+                                            ) {
                                                 Sl8FolderTile(
                                                     folder = folder,
                                                     previewApps = folderPreviewApps,
                                                     iconTone = uiState.preferences.iconTone,
                                                     iconRenderMode = uiState.preferences.iconRenderMode,
                                                     iconOverrides = uiState.preferences.iconOverrides,
+                                                    isDropTarget = hoveredTargetFolderId == folder.id,
                                                     onTap = { onOpenFolder(folder.id) }
                                                 )
                                             }
@@ -415,15 +525,100 @@ fun LauncherHomeScreen(
                                         key = { it.uniqueKey }
                                     ) { app ->
                                         val slotKey = "home:${app.uniqueKey}"
-                                        Box(contentAlignment = Alignment.Center) {
+                                        var itemOriginRoot by remember(app.uniqueKey) { mutableStateOf(Offset.Zero) }
+                                        val isThisDragged = draggedApp?.uniqueKey == app.uniqueKey
+                                        val isThisDropTarget = hoveredTargetAppKey == app.uniqueKey
+
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .onGloballyPositioned { coords ->
+                                                    val rect = coords.boundsInRoot()
+                                                    appBoundsMap[app.uniqueKey] = rect
+                                                    itemOriginRoot = coords.positionInRoot()
+                                                }
+                                                .pointerInput(app.uniqueKey) {
+                                                    detectTapGestures(
+                                                        onTap = { onAppTap(app, slotKey) }
+                                                    )
+                                                }
+                                                .pointerInput(app.uniqueKey) {
+                                                    detectDragGesturesAfterLongPress(
+                                                        onDragStart = { localOffset ->
+                                                            hapticEngine.trigger(Sl8HapticStrength.KEY_ACTION, view)
+                                                            val startRoot = itemOriginRoot + localOffset
+                                                            draggedApp = app
+                                                            dragStartRoot = startRoot
+                                                            dragPointerRoot = startRoot
+                                                            hoveredTargetAppKey = null
+                                                            hoveredTargetFolderId = null
+                                                        },
+                                                        onDrag = { change, dragAmount ->
+                                                            change.consume()
+                                                            dragPointerRoot += dragAmount
+                                                            resolveHoverTarget(app.uniqueKey, dragPointerRoot)
+                                                        },
+                                                        onDragCancel = {
+                                                            draggedApp = null
+                                                            hoveredTargetAppKey = null
+                                                            hoveredTargetFolderId = null
+                                                        },
+                                                        onDragEnd = {
+                                                            val currentDragged = draggedApp
+                                                            val targetFolderId = hoveredTargetFolderId
+                                                            val targetAppKey = hoveredTargetAppKey
+                                                            val travel = hypot(
+                                                                (dragPointerRoot.x - dragStartRoot.x).toDouble(),
+                                                                (dragPointerRoot.y - dragStartRoot.y).toDouble()
+                                                            ).toFloat()
+
+                                                            draggedApp = null
+                                                            hoveredTargetAppKey = null
+                                                            hoveredTargetFolderId = null
+
+                                                            if (currentDragged != null) {
+                                                                when {
+                                                                    targetFolderId != null -> {
+                                                                        latestOnMoveToFolder(currentDragged, targetFolderId)
+                                                                    }
+                                                                    targetAppKey != null -> {
+                                                                        val targetApp = latestHomeApps.firstOrNull {
+                                                                            it.uniqueKey == targetAppKey
+                                                                        }
+                                                                        if (targetApp != null) {
+                                                                            latestOnMergeApps(currentDragged, targetApp)
+                                                                        }
+                                                                    }
+                                                                    travel < dragDistanceThresholdPx -> {
+                                                                        latestOnAppLongPress(currentDragged, SlotLocation.HOME)
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    )
+                                                }
+                                        ) {
                                             GlowingAppIcon(
                                                 app = app,
                                                 iconTone = uiState.preferences.iconTone,
                                                 iconRenderMode = uiState.preferences.iconRenderMode,
                                                 iconOverride = uiState.preferences.iconOverrides[app.uniqueKey],
                                                 isGlowing = uiState.glowingSlotKey == slotKey,
+                                                isDropTarget = isThisDropTarget,
+                                                isBeingDragged = isThisDragged,
+                                                enableCombinedClick = false,
                                                 onTap = { onAppTap(app, slotKey) },
                                                 onLongPress = { onAppLongPress(app, SlotLocation.HOME) },
+                                                modifier = Modifier.semantics {
+                                                    onClick {
+                                                        onAppTap(app, slotKey)
+                                                        true
+                                                    }
+                                                    onLongClick {
+                                                        onAppLongPress(app, SlotLocation.HOME)
+                                                        true
+                                                    }
+                                                },
                                                 testTag = "home_icon_${app.packageName}"
                                             )
                                         }
@@ -432,7 +627,7 @@ fun LauncherHomeScreen(
                             }
                         }
 
-                        // Floating Cyber-Silver Dock
+                        // Sharp Rectangular Floating Cyber Dock
                         CyberDock(
                             dockApps = uiState.dockApps,
                             iconTone = uiState.preferences.iconTone,
@@ -444,9 +639,39 @@ fun LauncherHomeScreen(
                             onOpenDrawer = { onOpenDrawer(false) }
                         )
                     }
+
+                    // Floating Drag Ghost Tile Overlay following the finger during Drag-and-Drop
+                    val activeDrag = draggedApp
+                    if (activeDrag != null) {
+                        val ghostHalfPx = with(density) { 33.dp.toPx() }
+                        val localPos = dragPointerRoot - rootOrigin
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .offset {
+                                    IntOffset(
+                                        x = (localPos.x - ghostHalfPx).roundToInt(),
+                                        y = (localPos.y - ghostHalfPx).roundToInt()
+                                    )
+                                }
+                                .size(66.dp)
+                                .background(ObsidianElevated.copy(alpha = 0.92f), RectangleShape)
+                                .border(1.5.dp, ElectricCyan, RectangleShape)
+                                .testTag("drag_ghost_tile"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            SingleColorGlyph(
+                                app = activeDrag,
+                                tint = ElectricCyan,
+                                iconRenderMode = uiState.preferences.iconRenderMode,
+                                iconOverride = uiState.preferences.iconOverrides[activeDrag.uniqueKey],
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
+                    }
                 }
 
-                // All-Apps Matrix Drawer Overlay with Built-In SL8 Keyboard
+                // All-Apps Matrix Drawer Overlay with Floating Transparent Glass Cyber Keyboard
                 AppMatrixDrawer(
                     isOpen = uiState.isDrawerOpen,
                     isKeyboardOpen = uiState.isKeyboardOpen,
@@ -478,7 +703,8 @@ fun LauncherHomeScreen(
                     onMoveCursor = onMoveSearchCursor,
                     onVoiceClick = onVoiceInputClick,
                     isVoiceListening = uiState.isVoiceListening,
-                    onReplaceSearchWord = onReplaceSearchWord
+                    onReplaceSearchWord = onReplaceSearchWord,
+                    onOpenKeyboardSettings = onOpenKeyboardSettings
                 )
 
                 // Long-Press App Context Modal
@@ -505,53 +731,59 @@ fun LauncherHomeScreen(
                     )
                 }
 
-                // SL8 Control Settings Modal
+                // Independent Homescreen Settings Modal
                 if (uiState.isSettingsOpen) {
-                    Sl8ControlSheet(
+                    HomeSettingsSheet(
                         preferences = uiState.preferences,
                         isDefaultLauncher = uiState.isDefaultLauncher,
-                        isImeEnabled = uiState.isImeEnabled,
-                        isImeDefault = uiState.isImeDefault,
-                        isLockWallpaperActive = uiState.isLockWallpaperActive,
                         onIconToneChange = onSetIconTone,
                         onIconRenderModeChange = onSetIconRenderMode,
                         onGridColumnsChange = onSetGridColumns,
                         onGlowDurationChange = onSetGlowDuration,
-                        onOpenMappings = onOpenMappings,
-                        onSetDefaultLauncher = onSetDefaultLauncher,
-                        onSetupSystemKeyboard = onSetupSystemKeyboard,
-                        onSetLockscreenWallpaper = onSetLockscreenWallpaper,
-                        onOpenSystemSecuritySettings = onOpenSystemSecuritySettings,
-                        onKeyboardSoundChange = onSetKeyboardSoundEnabled,
-                        onKeyboardHapticChange = onSetKeyboardHapticEnabled,
-                        onKeyboardHeightModeChange = onSetKeyboardHeightMode,
-                        onKeyboardAccentModeChange = onSetKeyboardAccentMode,
-                        onKeyboardFrostModeChange = onSetKeyboardFrostMode,
-                        onKeyboardFontStyleChange = onSetKeyboardFontStyle,
-                        onKeyboardHapticLevelChange = onSetKeyboardHapticLevel,
-                        onKeyboardShowNumberRowChange = onSetKeyboardShowNumberRow,
-                        onKeyboardSuggestionsEnabledChange = onSetKeyboardSuggestionsEnabled,
-                        onLockscreenEnabledChange = onSetLockscreenEnabled,
                         onClockFontStyleChange = onSetClockFontStyle,
                         onClockToneModeChange = onSetClockToneMode,
                         onClockScaleModeChange = onSetClockScaleMode,
                         onClockUse24HourChange = onSetClockUse24Hour,
                         onClockShowDateChange = onSetClockShowDate,
                         onClockShowSecondsBarChange = onSetClockShowSecondsBar,
-                        onKeyboardSwipeEnabledChange = onSetKeyboardSwipeEnabled,
                         onWallpaperPresetChange = onSetWallpaperPreset,
                         onPickCustomWallpaper = onPickCustomWallpaper,
                         onWeatherEnabledChange = onSetWeatherEnabled,
                         onWeatherUseFahrenheitChange = onSetWeatherUseFahrenheit,
                         onSyncWeatherGps = onSyncWeatherGps,
                         onSyncWeatherCity = onSyncWeatherCity,
-                        onResetLayout = onResetLayout,
-                        onDismiss = onCloseSettings,
-                        onKeyboardSoundProfileChange = onSetKeyboardSoundProfile,
-                        onKeyboardKeyShapeChange = onSetKeyboardKeyShape,
-                        onKeyboardLayoutModeChange = onSetKeyboardLayoutMode,
                         onCreateFolder = onCreateFolder,
-                        onOpenWidgetPicker = onOpenWidgetPicker
+                        onOpenWidgetPicker = onOpenWidgetPicker,
+                        onOpenMappings = onOpenMappings,
+                        onOpenKeyboardSettings = onOpenKeyboardSettings,
+                        onSetDefaultLauncher = onSetDefaultLauncher,
+                        onResetLayout = onResetLayout,
+                        onDismiss = onCloseSettings
+                    )
+                }
+
+                // Independent Keyboard Settings Modal
+                if (uiState.isKeyboardSettingsOpen) {
+                    KeyboardSettingsSheet(
+                        preferences = uiState.preferences,
+                        isImeEnabled = uiState.isImeEnabled,
+                        isImeDefault = uiState.isImeDefault,
+                        onSetupSystemKeyboard = onSetupSystemKeyboard,
+                        onKeyboardLayoutModeChange = onSetKeyboardLayoutMode,
+                        onKeyboardFrostModeChange = onSetKeyboardFrostMode,
+                        onKeyboardAccentModeChange = onSetKeyboardAccentMode,
+                        onKeyboardKeyShapeChange = onSetKeyboardKeyShape,
+                        onKeyboardHeightModeChange = onSetKeyboardHeightMode,
+                        onKeyboardFontStyleChange = onSetKeyboardFontStyle,
+                        onKeyboardShowNumberRowChange = onSetKeyboardShowNumberRow,
+                        onKeyboardSoundChange = onSetKeyboardSoundEnabled,
+                        onKeyboardSoundProfileChange = onSetKeyboardSoundProfile,
+                        onKeyboardHapticChange = onSetKeyboardHapticEnabled,
+                        onKeyboardHapticLevelChange = onSetKeyboardHapticLevel,
+                        onKeyboardSwipeEnabledChange = onSetKeyboardSwipeEnabled,
+                        onKeyboardSuggestionsEnabledChange = onSetKeyboardSuggestionsEnabled,
+                        onKeyboardSpellCheckEnabledChange = onSetKeyboardSpellCheckEnabled,
+                        onDismiss = onCloseKeyboardSettings
                     )
                 }
 
@@ -614,7 +846,7 @@ fun LauncherHomeScreen(
                     )
                 }
 
-                // Assign App to Folder Picker (triggered from Context Menu)
+                // Assign App to Folder Picker
                 val folderAssignApp = uiState.folderAssignTargetApp
                 if (folderAssignApp != null) {
                     Sl8FolderAssignSheet(
@@ -654,31 +886,20 @@ fun LauncherHomeScreen(
                     )
                 }
 
-                // Default Launcher Setup & Customization Dialog when SL8 is not default launcher
+                // Default Launcher Setup Dialog when SL8 is not default launcher
                 if (uiState.showDefaultLauncherDialog) {
                     Sl8DefaultLauncherDialog(
                         preferences = uiState.preferences,
                         isImeEnabled = uiState.isImeEnabled,
                         isImeDefault = uiState.isImeDefault,
-                        isLockWallpaperActive = uiState.isLockWallpaperActive,
                         onIconRenderModeChange = onSetIconRenderMode,
                         onIconToneChange = onSetIconTone,
                         onGridColumnsChange = onSetGridColumns,
                         onGlowDurationChange = onSetGlowDuration,
                         onOpenOverrides = onOpenMappings,
                         onSetupSystemKeyboard = onSetupSystemKeyboard,
-                        onSetLockscreenWallpaper = onSetLockscreenWallpaper,
                         onSetDefaultLauncher = onSetDefaultLauncher,
                         onDismiss = onDismissDefaultDialog
-                    )
-                }
-
-                // Futuristic SL8 Lockscreen Overlay with Unique Split-Shutter Unlock Animation
-                if (uiState.isLocked) {
-                    Sl8LockscreenOverlay(
-                        telemetry = uiState.telemetry,
-                        soundEnabled = uiState.preferences.keyboardSoundEnabled,
-                        onUnlocked = onUnlockScreen
                     )
                 }
             }

@@ -42,6 +42,7 @@ import com.example.data.LauncherPreferencesRepository
 import com.example.model.KeyboardFrostMode
 import com.example.model.LauncherPreferences
 import com.example.ui.components.Sl8BuiltInKeyboard
+import com.example.ui.components.Sl8SuggestionItem
 import com.example.ui.components.Sl8WordSuggester
 import com.example.ui.theme.Sl8Theme
 import kotlinx.coroutines.Job
@@ -62,6 +63,7 @@ class Sl8InputMethodService :
     private var swipeAlternatives by mutableStateOf<List<String>>(emptyList())
     private var lastSwipedWord by mutableStateOf<String?>(null)
     private var isLocalVoiceListening by mutableStateOf(false)
+    private var latestSpellCheckEnabled: Boolean = true
     private var suggestionJob: Job? = null
     private var suppressNextSelectionSyncUntilMs: Long = 0L
 
@@ -110,9 +112,12 @@ class Sl8InputMethodService :
                 val busListening by Sl8VoiceBus.listening.collectAsState()
                 val voiceActive = isLocalVoiceListening || busListening
 
-                val suggestions = remember(
+                latestSpellCheckEnabled = prefs.keyboardSpellCheckEnabled
+
+                val richSuggestions = remember(
                     contextTextBeforeCursor,
                     prefs.keyboardSuggestionsEnabled,
+                    prefs.keyboardSpellCheckEnabled,
                     swipeAlternatives,
                     lastSwipedWord
                 ) {
@@ -123,17 +128,20 @@ class Sl8InputMethodService :
                         if (swiped != null && swipeAlternatives.isNotEmpty() &&
                             contextTextBeforeCursor.trimEnd().endsWith(swiped, ignoreCase = true)
                         ) {
-                            swipeAlternatives
+                            swipeAlternatives.map { Sl8SuggestionItem(it, isSpellCorrection = false) }
                         } else {
-                            Sl8WordSuggester.suggest(contextTextBeforeCursor)
+                            Sl8WordSuggester.suggestRich(
+                                textBeforeCursor = contextTextBeforeCursor,
+                                spellCheckEnabled = prefs.keyboardSpellCheckEnabled
+                            )
                         }
                     }
                 }
                 LaunchedEffect(prefs.keyboardFrostMode) {
                     val radius = when (prefs.keyboardFrostMode) {
-                        KeyboardFrostMode.SHEER -> 26
-                        KeyboardFrostMode.FROSTED -> 40
-                        KeyboardFrostMode.SOLID -> 56
+                        KeyboardFrostMode.SHEER -> 28
+                        KeyboardFrostMode.FROSTED -> 44
+                        KeyboardFrostMode.SOLID -> 58
                     }
                     configureFrostedWindow(radius)
                 }
@@ -154,6 +162,7 @@ class Sl8InputMethodService :
                                 commitSwipedWord(topWord, alternatives)
                             },
                             onVoiceClick = { triggerVoiceInput() },
+                            onOpenKeyboardSettings = { launchIndependentKeyboardSettings() },
                             isVoiceListening = voiceActive,
                             onClear = { handleClearLine() },
                             onSubmit = { handleEnterAction() },
@@ -176,7 +185,7 @@ class Sl8InputMethodService :
                             fontStyle = prefs.keyboardFontStyle,
                             showNumberRow = prefs.keyboardShowNumberRow,
                             suggestionsEnabled = prefs.keyboardSuggestionsEnabled,
-                            suggestions = suggestions,
+                            richSuggestions = richSuggestions,
                             onSuggestionSelected = { word -> applySuggestedWord(word) },
                             soundProfile = prefs.keyboardSoundProfile,
                             keyShape = prefs.keyboardKeyShape,
@@ -244,7 +253,7 @@ class Sl8InputMethodService :
         scheduleSuggestionSync()
     }
 
-    private fun configureFrostedWindow(blurRadius: Int = 40) {
+    private fun configureFrostedWindow(blurRadius: Int = 28) {
         val win = window?.window ?: return
         win.setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -286,6 +295,24 @@ class Sl8InputMethodService :
         suppressNextSelectionSyncUntilMs = System.currentTimeMillis() + 90L
         swipeAlternatives = emptyList()
         lastSwipedWord = null
+
+        // Auto-correct unambiguous spelling errors when space is pressed
+        if (text == " " && latestSpellCheckEnabled) {
+            val currentWord = Sl8WordSuggester.extractCurrentWord(contextTextBeforeCursor)
+            val correction = if (currentWord.length >= 2) {
+                Sl8WordSuggester.autoCorrectWord(currentWord)
+            } else {
+                null
+            }
+            if (correction != null && !correction.equals(currentWord, ignoreCase = true)) {
+                ic.deleteSurroundingText(currentWord.length, 0)
+                ic.commitText("$correction ", 1)
+                contextTextBeforeCursor = (contextTextBeforeCursor.dropLast(currentWord.length) + "$correction ").takeLast(64)
+                scheduleSuggestionSync()
+                return
+            }
+        }
+
         ic.commitText(text, 1)
         val optimistic = (contextTextBeforeCursor + text).takeLast(64)
         contextTextBeforeCursor = optimistic
@@ -422,6 +449,15 @@ class Sl8InputMethodService :
     private fun launchExternalVoiceActivity() {
         runCatching {
             val intent = Intent(this, Sl8VoiceInputActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        }
+    }
+
+    private fun launchIndependentKeyboardSettings() {
+        runCatching {
+            val intent = Intent(this, KeyboardSettingsActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             startActivity(intent)

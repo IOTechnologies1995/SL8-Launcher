@@ -4,16 +4,23 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.AudioPlaybackConfiguration
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.telephony.PhoneStateListener
 import android.telephony.SignalStrength
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
+import android.view.KeyEvent
 import com.example.model.DeviceTelemetry
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -28,30 +35,103 @@ class TelemetryMonitor(private val context: Context) {
     )
 
     private data class CellularSnapshot(
+        val carrierName: String,
         val signalLevel: Int,
         val isSimReady: Boolean
+    )
+
+    private data class AudioPlaybackSnapshot(
+        val isPlaying: Boolean,
+        val streamLabel: String
     )
 
     fun observeTelemetry(): Flow<DeviceTelemetry> {
         return combine(
             observeBattery(),
             observeNetworkTransports(),
-            observeCellularSignal()
-        ) { battery, net, cell ->
+            observeCellularSignal(),
+            observeAudioPlayback()
+        ) { battery, net, cell, audio ->
             val effectiveLevel = when {
                 cell.signalLevel >= 0 -> cell.signalLevel
                 net.isCellularConnected -> 3
                 else -> -1
             }
+            val resolvedCarrier = cell.carrierName.ifBlank {
+                if (cell.isSimReady || net.isCellularConnected) "CELLULAR" else "NO SIM"
+            }
             DeviceTelemetry(
+                carrierName = resolvedCarrier,
                 batteryPercent = battery.first,
                 isCharging = battery.second,
                 isWifiConnected = net.isWifiConnected,
                 wifiLabel = if (net.isWifiConnected) "WIFI" else "OFF",
                 isCellularConnected = net.isCellularConnected,
                 cellularSignalLevel = effectiveLevel,
-                isSimReady = cell.isSimReady || net.isCellularConnected
+                isSimReady = cell.isSimReady || net.isCellularConnected,
+                isAudioPlaying = audio.isPlaying,
+                audioStreamLabel = audio.streamLabel
             )
+        }
+    }
+
+    /**
+     * Dispatches standard Android hardware media key events (Play/Pause, Next, Previous)
+     * without requiring privileged NotificationListener permissions.
+     */
+    fun dispatchMediaKey(keyCode: Int) {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        val eventTime = SystemClock.uptimeMillis()
+        runCatching {
+            am.dispatchMediaKeyEvent(KeyEvent(eventTime, eventTime, KeyEvent.ACTION_DOWN, keyCode, 0))
+            am.dispatchMediaKeyEvent(KeyEvent(eventTime, eventTime + 20L, KeyEvent.ACTION_UP, keyCode, 0))
+        }
+    }
+
+    private fun observeAudioPlayback(): Flow<AudioPlaybackSnapshot> = callbackFlow {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+
+        fun snapshotFromAudioManager(): AudioPlaybackSnapshot {
+            if (am == null) return AudioPlaybackSnapshot(isPlaying = false, streamLabel = "IDLE")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val activeConfigs = runCatching { am.activePlaybackConfigurations }.getOrDefault(emptyList())
+                val mediaConfig = activeConfigs.firstOrNull { cfg ->
+                    val usage = cfg.audioAttributes.usage
+                    usage == AudioAttributes.USAGE_MEDIA || usage == AudioAttributes.USAGE_GAME
+                }
+                if (mediaConfig != null || am.isMusicActive) {
+                    val label = when (mediaConfig?.audioAttributes?.usage) {
+                        AudioAttributes.USAGE_GAME -> "GAME AUDIO"
+                        else -> "AUDIO LIVE"
+                    }
+                    return AudioPlaybackSnapshot(isPlaying = true, streamLabel = label)
+                }
+            } else if (am.isMusicActive) {
+                return AudioPlaybackSnapshot(isPlaying = true, streamLabel = "AUDIO LIVE")
+            }
+            return AudioPlaybackSnapshot(isPlaying = false, streamLabel = "STANDBY")
+        }
+
+        trySend(snapshotFromAudioManager())
+
+        if (am != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val callback = object : AudioManager.AudioPlaybackCallback() {
+                override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
+                    trySend(snapshotFromAudioManager())
+                }
+            }
+            val registered = runCatching {
+                am.registerAudioPlaybackCallback(callback, Handler(Looper.getMainLooper()))
+                true
+            }.getOrDefault(false)
+
+            awaitClose {
+                if (registered) {
+                    runCatching { am.unregisterAudioPlaybackCallback(callback) }
+                }
+            }
+        } else {
+            awaitClose { }
         }
     }
 
@@ -148,8 +228,17 @@ class TelemetryMonitor(private val context: Context) {
     private fun observeCellularSignal(): Flow<CellularSnapshot> = callbackFlow {
         val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
 
+        fun readCarrierName(): String {
+            if (tm == null) return ""
+            return runCatching {
+                tm.networkOperatorName?.trim()?.takeIf { it.isNotBlank() }
+                    ?: tm.simOperatorName?.trim()?.takeIf { it.isNotBlank() }
+                    ?: ""
+            }.getOrDefault("")
+        }
+
         fun readInitial(): CellularSnapshot {
-            if (tm == null) return CellularSnapshot(signalLevel = -1, isSimReady = false)
+            if (tm == null) return CellularSnapshot(carrierName = "", signalLevel = -1, isSimReady = false)
             val simReady = tm.simState == TelephonyManager.SIM_STATE_READY
             val level = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 runCatching { tm.signalStrength?.level ?: -1 }.getOrDefault(-1)
@@ -157,6 +246,7 @@ class TelemetryMonitor(private val context: Context) {
                 -1
             }
             return CellularSnapshot(
+                carrierName = readCarrierName(),
                 signalLevel = if (level >= 0) level.coerceIn(0, 4) else if (simReady) 2 else -1,
                 isSimReady = simReady
             )
@@ -175,6 +265,7 @@ class TelemetryMonitor(private val context: Context) {
                     val simReady = tm.simState == TelephonyManager.SIM_STATE_READY
                     trySend(
                         CellularSnapshot(
+                            carrierName = readCarrierName(),
                             signalLevel = signalStrength.level.coerceIn(0, 4),
                             isSimReady = simReady
                         )
@@ -202,7 +293,13 @@ class TelemetryMonitor(private val context: Context) {
                     } else {
                         if (simReady) 2 else -1
                     }
-                    trySend(CellularSnapshot(signalLevel = level, isSimReady = simReady))
+                    trySend(
+                        CellularSnapshot(
+                            carrierName = readCarrierName(),
+                            signalLevel = level,
+                            isSimReady = simReady
+                        )
+                    )
                 }
             }
             @Suppress("DEPRECATION")

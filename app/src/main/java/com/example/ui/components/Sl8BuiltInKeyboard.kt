@@ -30,10 +30,12 @@ import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.automirrored.outlined.KeyboardReturn
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.KeyboardCapslock
 import androidx.compose.material.icons.outlined.KeyboardHide
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -96,6 +98,7 @@ import com.example.model.KeyboardKeyShape
 import com.example.model.KeyboardLayoutMode
 import com.example.model.KeyboardSoundProfile
 import com.example.ui.theme.BrushedSilver
+import com.example.ui.theme.CyberWhite
 import com.example.ui.theme.CyanBright
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.Exo2Family
@@ -120,6 +123,22 @@ private enum class KeyboardPage {
     SYMBOLS_1,
     SYMBOLS_2
 }
+
+private data class MultiTouchKeyDescriptor(
+    val id: String,
+    val label: String,
+    val letterChar: Char?,
+    val rectInRoot: Rect
+)
+
+private data class ActiveFingerState(
+    val pointerId: PointerId,
+    var currentKeyId: String?,
+    val startLocalPos: Offset,
+    var isSwiping: Boolean = false,
+    val localPoints: MutableList<Offset> = mutableListOf(),
+    val visitedChars: MutableList<Char> = mutableListOf()
+)
 
 data class KeyboardVisualPalette(
     val panelBrush: Brush,
@@ -146,17 +165,33 @@ fun keyboardFontFamily(style: KeyboardFontStyle): FontFamily {
 fun resolveKeyboardKeyShape(keyShape: KeyboardKeyShape): Shape {
     return when (keyShape) {
         KeyboardKeyShape.SHARP -> RectangleShape
-        KeyboardKeyShape.CHAMFER -> CutCornerShape(6.dp)
-        KeyboardKeyShape.ROUNDED -> RoundedCornerShape(8.dp)
+        KeyboardKeyShape.CHAMFER -> CutCornerShape(5.dp)
+        KeyboardKeyShape.ROUNDED -> RoundedCornerShape(6.dp)
         KeyboardKeyShape.UNDERLINE -> RectangleShape
     }
 }
 
 fun keyboardLetterRows(layoutMode: KeyboardLayoutMode): Triple<List<String>, List<String>, List<String>> {
     return when (layoutMode) {
-        KeyboardLayoutMode.QWERTY -> Triple(
+        KeyboardLayoutMode.QWERTY,
+        KeyboardLayoutMode.QWERTY_UK -> Triple(
             listOf("Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"),
             listOf("A", "S", "D", "F", "G", "H", "J", "K", "L"),
+            listOf("Z", "X", "C", "V", "B", "N", "M")
+        )
+        KeyboardLayoutMode.AZERTY -> Triple(
+            listOf("A", "Z", "E", "R", "T", "Y", "U", "I", "O", "P"),
+            listOf("Q", "S", "D", "F", "G", "H", "J", "K", "L", "M"),
+            listOf("W", "X", "C", "V", "B", "N")
+        )
+        KeyboardLayoutMode.QWERTZ_DE -> Triple(
+            listOf("Q", "W", "E", "R", "T", "Z", "U", "I", "O", "P"),
+            listOf("A", "S", "D", "F", "G", "H", "J", "K", "L"),
+            listOf("Y", "X", "C", "V", "B", "N", "M")
+        )
+        KeyboardLayoutMode.QWERTY_ES -> Triple(
+            listOf("Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"),
+            listOf("A", "S", "D", "F", "G", "H", "J", "K", "L", "Ñ"),
             listOf("Z", "X", "C", "V", "B", "N", "M")
         )
         KeyboardLayoutMode.COLEMAK -> Triple(
@@ -168,11 +203,6 @@ fun keyboardLetterRows(layoutMode: KeyboardLayoutMode): Triple<List<String>, Lis
             listOf("'", ",", ".", "P", "Y", "F", "G", "C", "R", "L"),
             listOf("A", "O", "E", "U", "I", "D", "H", "T", "N", "S"),
             listOf("Q", "J", "K", "X", "B", "M", "W", "V", "Z")
-        )
-        KeyboardLayoutMode.AZERTY -> Triple(
-            listOf("A", "Z", "E", "R", "T", "Y", "U", "I", "O", "P"),
-            listOf("Q", "S", "D", "F", "G", "H", "J", "K", "L", "M"),
-            listOf("W", "X", "C", "V", "B", "N")
         )
     }
 }
@@ -187,13 +217,13 @@ private fun Modifier.sl8KeySurface(
     return if (keyShape == KeyboardKeyShape.UNDERLINE) {
         this
             .clip(shape)
-            .background(backgroundColor.copy(alpha = (backgroundColor.alpha * 0.72f).coerceAtLeast(0.16f)))
+            .background(backgroundColor.copy(alpha = (backgroundColor.alpha * 0.68f).coerceAtLeast(0.12f)))
             .drawBehind {
                 val strokePx = borderWidth.toPx().coerceAtLeast(1.25.dp.toPx())
                 drawLine(
                     color = borderColor,
-                    start = Offset(3.dp.toPx(), size.height - strokePx / 2f),
-                    end = Offset(size.width - 3.dp.toPx(), size.height - strokePx / 2f),
+                    start = Offset(2.dp.toPx(), size.height - strokePx / 2f),
+                    end = Offset(size.width - 2.dp.toPx(), size.height - strokePx / 2f),
                     strokeWidth = strokePx
                 )
             }
@@ -212,45 +242,46 @@ fun resolveKeyboardPalette(
 ): KeyboardVisualPalette {
     val (accent, brightAccent) = when (accentMode) {
         KeyboardAccentMode.CYAN -> ElectricCyan to CyanBright
-        KeyboardAccentMode.SILVER -> BrushedSilver to Color.White
+        KeyboardAccentMode.SILVER -> CyberWhite to Color.White
         KeyboardAccentMode.ICE -> CyanBright to Color.White
     }
 
+    // Floating Transparent Glass gradients (Sheer = Crystal Clear Glass, Frosted = Cyber Frosted, Solid = Smoked Glass)
     val panelBrush = when (frostMode) {
         KeyboardFrostMode.SHEER -> Brush.verticalGradient(
             colors = listOf(
-                Color(0x5E0D1520),
-                Color(0x78060A10),
-                Color(0x8E030509)
+                Color(0x400A121C),
+                Color(0x5A05090E),
+                Color(0x6E020408)
             )
         )
         KeyboardFrostMode.FROSTED -> Brush.verticalGradient(
             colors = listOf(
-                Color(0x9E0D1520),
-                Color(0xB8060A10),
-                Color(0xCC030509)
+                Color(0x8A0B131D),
+                Color(0xA4060A10),
+                Color(0xB8030508)
             )
         )
         KeyboardFrostMode.SOLID -> Brush.verticalGradient(
             colors = listOf(
-                Color(0xE80D1520),
-                Color(0xF2060A10),
-                Color(0xF8030509)
+                Color(0xDC0C131C),
+                Color(0xEB05080D),
+                Color(0xF5020407)
             )
         )
     }
 
     val (keyBg, actionKeyBg) = when (frostMode) {
-        KeyboardFrostMode.SHEER -> Color(0x4216202C) to Color(0x520B1017)
-        KeyboardFrostMode.FROSTED -> Color(0x6616202C) to Color(0x780B1017)
-        KeyboardFrostMode.SOLID -> Color(0xCC16202C) to Color(0xDE0B1017)
+        KeyboardFrostMode.SHEER -> Color(0x36162230) to Color(0x460B1119)
+        KeyboardFrostMode.FROSTED -> Color(0x5E162230) to Color(0x700B1119)
+        KeyboardFrostMode.SOLID -> Color(0xC8151F2B) to Color(0xDA0A0F16)
     }
 
     val sheenBrush = Brush.linearGradient(
         colors = listOf(
-            BrushedSilver.copy(alpha = if (frostMode == KeyboardFrostMode.SHEER) 0.11f else 0.08f),
+            CyberWhite.copy(alpha = if (frostMode == KeyboardFrostMode.SHEER) 0.13f else 0.08f),
             Color.Transparent,
-            accent.copy(alpha = 0.07f)
+            accent.copy(alpha = 0.09f)
         )
     )
 
@@ -259,31 +290,26 @@ fun resolveKeyboardPalette(
         frostSheenBrush = sheenBrush,
         keyBg = keyBg,
         actionKeyBg = actionKeyBg,
-        pressedBg = accent.copy(alpha = 0.30f),
-        submitBg = accent.copy(alpha = 0.15f),
+        pressedBg = accent.copy(alpha = 0.34f),
+        submitBg = accent.copy(alpha = 0.18f),
         accentColor = accent,
         brightAccentColor = brightAccent,
-        keyBorder = Color(0x4AD8E0EA),
+        keyBorder = Color(0x52E5ECF2),
         fontFamily = keyboardFontFamily(fontStyle)
     )
 }
 
 /**
- * Low-latency keyboard touch handler:
- * - Highlights & triggers audio/haptic immediately on pointer DOWN (zero frame lag).
- * - Ignores touchSlop cancellation so fast two-thumb rolling taps never drop characters.
- * - Keeps standard semantics onClick intact for accessibility and Compose UI tests.
+ * Low-latency single-key action touch handler for special keys (Shift, Mode, Punctuation, Return).
  */
-private fun Modifier.sl8FastKeyTouch(
+private fun Modifier.sl8FastActionTouch(
     enabled: Boolean = true,
-    isSwipeBlocking: () -> Boolean = { false },
     onPressedChange: (Boolean) -> Unit,
     onDownFeedback: () -> Unit = {},
     onTrigger: () -> Unit,
     onLongPressTrigger: (() -> Unit)? = null
 ): Modifier = composed {
     val latestEnabled by rememberUpdatedState(enabled)
-    val latestIsSwipeBlocking by rememberUpdatedState(isSwipeBlocking)
     val latestOnPressed by rememberUpdatedState(onPressedChange)
     val latestOnDownFeedback by rememberUpdatedState(onDownFeedback)
     val latestOnTrigger by rememberUpdatedState(onTrigger)
@@ -321,10 +347,8 @@ private fun Modifier.sl8FastKeyTouch(
                     val longPressJob = latestOnLongPress?.let { lp ->
                         launch {
                             delay(420L)
-                            if (!latestIsSwipeBlocking()) {
-                                longPressed = true
-                                lp()
-                            }
+                            longPressed = true
+                            lp()
                         }
                     }
 
@@ -346,7 +370,7 @@ private fun Modifier.sl8FastKeyTouch(
 
                     longPressJob?.cancel()
                     latestOnPressed(false)
-                    if (releasedInside && !longPressed && !latestIsSwipeBlocking() && latestEnabled) {
+                    if (releasedInside && !longPressed && latestEnabled) {
                         latestOnTrigger()
                     }
                 }
@@ -367,6 +391,7 @@ fun Sl8BuiltInKeyboard(
     swipeEnabled: Boolean = true,
     onSwipeWord: ((String, List<String>) -> Unit)? = null,
     onVoiceClick: (() -> Unit)? = null,
+    onOpenKeyboardSettings: (() -> Unit)? = null,
     isVoiceListening: Boolean = false,
     extraVocabulary: List<String> = emptyList(),
     matchCount: Int? = null,
@@ -381,11 +406,12 @@ fun Sl8BuiltInKeyboard(
     hapticLevel: KeyboardHapticLevel = KeyboardHapticLevel.CRISP,
     heightMode: KeyboardHeightMode = KeyboardHeightMode.STANDARD,
     accentMode: KeyboardAccentMode = KeyboardAccentMode.CYAN,
-    frostMode: KeyboardFrostMode = KeyboardFrostMode.FROSTED,
+    frostMode: KeyboardFrostMode = KeyboardFrostMode.SHEER,
     fontStyle: KeyboardFontStyle = KeyboardFontStyle.JETBRAINS_MONO,
     showNumberRow: Boolean = false,
     suggestionsEnabled: Boolean = true,
     suggestions: List<String> = emptyList(),
+    richSuggestions: List<Sl8SuggestionItem>? = null,
     onSuggestionSelected: ((String) -> Unit)? = null,
     soundProfile: KeyboardSoundProfile = KeyboardSoundProfile.CRYSTAL,
     keyShape: KeyboardKeyShape = KeyboardKeyShape.SHARP,
@@ -432,7 +458,13 @@ fun Sl8BuiltInKeyboard(
         KeyboardPage.LETTERS -> layoutRow2.map {
             if (!showShiftKey || isUpper) it else it.lowercase()
         }
-        KeyboardPage.SYMBOLS_1 -> listOf("@", "#", "$", "%", "&", "-", "+", "(", ")")
+        KeyboardPage.SYMBOLS_1 -> when (layoutMode) {
+            KeyboardLayoutMode.QWERTY_UK -> listOf("@", "£", "$", "%", "&", "-", "+", "(", ")")
+            KeyboardLayoutMode.AZERTY -> listOf("é", "è", "ç", "à", "€", "-", "+", "(", ")")
+            KeyboardLayoutMode.QWERTZ_DE -> listOf("ü", "ö", "ä", "ß", "€", "-", "+", "(", ")")
+            KeyboardLayoutMode.QWERTY_ES -> listOf("á", "é", "í", "ó", "ú", "¿", "¡", "(", ")")
+            else -> listOf("@", "#", "$", "%", "&", "-", "+", "(", ")")
+        }
         KeyboardPage.SYMBOLS_2 -> listOf("[", "]", "{", "}", "_", "€", "£", "¥", "•")
     }
 
@@ -460,8 +492,10 @@ fun Sl8BuiltInKeyboard(
         }
     }
 
-    // Use screen configuration orientation & aspect ratio directly so portrait constrained parents
-    // (such as IME frames or bottom sheets) never falsely trigger landscape compact sizing.
+    val resolvedSuggestions: List<Sl8SuggestionItem> = remember(richSuggestions, suggestions) {
+        richSuggestions ?: suggestions.map { Sl8SuggestionItem(word = it, isSpellCorrection = false) }
+    }
+
     val configuration = LocalConfiguration.current
     val screenWidthDp = configuration.screenWidthDp.dp
     val screenHeightDp = configuration.screenHeightDp.dp
@@ -469,27 +503,26 @@ fun Sl8BuiltInKeyboard(
         screenWidthDp > screenHeightDp
     val isNarrowPortrait = !isLandscape && screenWidthDp < 360.dp
 
-    val hasSuggestions = suggestionsEnabled && suggestions.isNotEmpty() && onSuggestionSelected != null
+    val hasSuggestions = suggestionsEnabled && resolvedSuggestions.isNotEmpty() && onSuggestionSelected != null
     val displayNumberRow = showNumberRow && page == KeyboardPage.LETTERS
 
-    val verticalSpacing = if (isLandscape) 4.dp else 7.dp
-    val keyGap = if (isNarrowPortrait) 4.dp else 5.dp
-    val verticalPadding = if (isLandscape) 4.dp else 9.dp
-    val headerHeight = if (isLandscape) 28.dp else 48.dp
-    val suggestionHeight = if (isLandscape) 26.dp else 38.dp
+    val verticalSpacing = if (isLandscape) 4.dp else 6.dp
+    val keyGap = if (isNarrowPortrait) 3.dp else 4.dp
+    val verticalPadding = if (isLandscape) 4.dp else 8.dp
+    val headerHeight = if (isLandscape) 28.dp else 44.dp
+    val suggestionHeight = if (isLandscape) 26.dp else 36.dp
     val numberRowCount = if (displayNumberRow) 1 else 0
     val totalKeyRows = 4 + numberRowCount
 
     val portraitBaseKeyHeight = when (heightMode) {
         KeyboardHeightMode.COMPACT -> 42.dp
         KeyboardHeightMode.STANDARD -> 47.dp
-        KeyboardHeightMode.TALL -> 54.dp
+        KeyboardHeightMode.TALL -> 53.dp
     }
 
     val keyHeight = if (!isLandscape) {
-        if (displayNumberRow && heightMode == KeyboardHeightMode.TALL) 49.dp else portraitBaseKeyHeight
+        if (displayNumberRow && heightMode == KeyboardHeightMode.TALL) 48.dp else portraitBaseKeyHeight
     } else {
-        // In horizontal view, keep full keyboard + header + suggestions comfortably inside screen height
         val heightFactor = when (heightMode) {
             KeyboardHeightMode.COMPACT -> 0.90f
             KeyboardHeightMode.STANDARD -> 1.0f
@@ -515,14 +548,19 @@ fun Sl8BuiltInKeyboard(
     val row2SideInset = when {
         row2.size >= 10 -> 0.dp
         isLandscape -> 10.dp
-        isNarrowPortrait -> 10.dp
-        else -> 14.dp
+        isNarrowPortrait -> 8.dp
+        else -> 12.dp
     }
     val maxPanelWidth = if (isLandscape) 860.dp else 600.dp
 
+    // Floating Transparent Glass Container (slight margin makes the glass slab visibly float)
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .padding(
+                horizontal = if (isLandscape) 8.dp else 5.dp,
+                vertical = if (isLandscape) 2.dp else 4.dp
+            )
             .testTag("sl8_builtin_keyboard"),
         contentAlignment = Alignment.BottomCenter
     ) {
@@ -547,19 +585,19 @@ fun Sl8BuiltInKeyboard(
                     brush = Brush.horizontalGradient(
                         colors = listOf(
                             palette.keyBorder,
-                            palette.accentColor.copy(alpha = 0.78f),
+                            palette.accentColor.copy(alpha = 0.85f),
                             palette.keyBorder
                         )
                     ),
                     shape = RectangleShape
                 )
                 .padding(
-                    horizontal = if (isLandscape) 10.dp else if (isNarrowPortrait) 6.dp else 8.dp,
+                    horizontal = if (isLandscape) 8.dp else 6.dp,
                     vertical = verticalPadding
                 ),
             verticalArrangement = Arrangement.spacedBy(verticalSpacing)
         ) {
-            // Compact HUD Keyboard Header Bar
+            // Compact Cyber Keyboard Header Bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -571,23 +609,23 @@ fun Sl8BuiltInKeyboard(
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Box(
                         modifier = Modifier
                             .size(6.dp)
-                            .clip(CircleShape)
+                            .clip(RectangleShape)
                             .background(if (isVoiceListening) CyanBright else palette.accentColor)
                     )
                     Text(
                         text = if (isVoiceListening) {
                             stringResource(R.string.keyboard_voice_listening)
                         } else {
-                            stringResource(R.string.keyboard_brand_header)
+                            "${stringResource(R.string.keyboard_brand_header)} · ${layoutMode.regionTag}"
                         },
                         style = MaterialTheme.typography.labelSmall,
                         fontFamily = palette.fontFamily,
-                        color = if (isVoiceListening) palette.accentColor else BrushedSilver.copy(alpha = 0.85f),
+                        color = if (isVoiceListening) palette.accentColor else CyberWhite.copy(alpha = 0.88f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
@@ -604,7 +642,7 @@ fun Sl8BuiltInKeyboard(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val iconBtnWidth = if (isNarrowPortrait) 40.dp else 44.dp
+                    val iconBtnWidth = if (isNarrowPortrait) 38.dp else 42.dp
                     if (onVoiceClick != null) {
                         IconButton(
                             onClick = {
@@ -620,6 +658,26 @@ fun Sl8BuiltInKeyboard(
                                 imageVector = Icons.Outlined.Mic,
                                 contentDescription = stringResource(R.string.cd_keyboard_voice),
                                 tint = if (isVoiceListening) palette.brightAccentColor else palette.accentColor,
+                                modifier = Modifier.size(if (isLandscape) 16.dp else 18.dp)
+                            )
+                        }
+                    }
+
+                    if (onOpenKeyboardSettings != null) {
+                        IconButton(
+                            onClick = {
+                                fireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_ACTION)
+                                onOpenKeyboardSettings()
+                            },
+                            modifier = Modifier
+                                .width(iconBtnWidth)
+                                .height(headerHeight)
+                                .testTag("keyboard_settings_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Tune,
+                                contentDescription = stringResource(R.string.cd_keyboard_settings_button),
+                                tint = CyberWhite.copy(alpha = 0.88f),
                                 modifier = Modifier.size(if (isLandscape) 16.dp else 18.dp)
                             )
                         }
@@ -689,14 +747,14 @@ fun Sl8BuiltInKeyboard(
                         Icon(
                             imageVector = Icons.Outlined.KeyboardHide,
                             contentDescription = stringResource(R.string.cd_keyboard_hide),
-                            tint = BrushedSilver,
+                            tint = CyberWhite,
                             modifier = Modifier.size(if (isLandscape) 16.dp else 18.dp)
                         )
                     }
                 }
             }
 
-            // Suggested Words Strip (Sharp Rectangular Frosted Chips)
+            // Suggested Words & Spell Check Strip
             if (hasSuggestions) {
                 Row(
                     modifier = Modifier
@@ -705,9 +763,9 @@ fun Sl8BuiltInKeyboard(
                     horizontalArrangement = Arrangement.spacedBy(keyGap),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    suggestions.take(3).forEachIndexed { index, word ->
+                    resolvedSuggestions.take(3).forEachIndexed { index, item ->
                         Sl8SuggestionChip(
-                            word = word,
+                            item = item,
                             isPrimary = index == 0,
                             chipHeight = suggestionHeight,
                             keyShape = keyShape,
@@ -715,7 +773,7 @@ fun Sl8BuiltInKeyboard(
                             onDownFeedback = {
                                 fireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_ACTION)
                             },
-                            onClick = { onSuggestionSelected?.invoke(word) },
+                            onClick = { onSuggestionSelected?.invoke(item.word) },
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("suggestion_chip_$index")
@@ -724,154 +782,216 @@ fun Sl8BuiltInKeyboard(
                 }
             }
 
-            // Optional Dedicated Number Row (1–0)
-            if (displayNumberRow) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("keyboard_number_row"),
-                    horizontalArrangement = Arrangement.spacedBy(keyGap)
-                ) {
-                    numberRowKeys.forEach { digit ->
-                        Sl8KeyCap(
-                            label = digit,
-                            keyHeight = numberKeyHeight,
-                            fontSizeSp = if (isLandscape) 12f else 13.5f,
-                            keyShape = keyShape,
-                            palette = palette,
-                            isActionStyle = true,
-                            onDownFeedback = {
-                                fireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_TAP)
-                            },
-                            onClick = { onKeyPress(digit) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag(keyTestTag(digit))
-                        )
-                    }
-                }
-            }
-
+            // Unified Multi-Finger Simultaneous Touch Engine for Number Row + Rows 1, 2, 3
             val canSwipeLetters = swipeEnabled && page == KeyboardPage.LETTERS && onSwipeWord != null
-            val letterBoundsRoot = remember { mutableStateMapOf<Char, Rect>() }
-            LaunchedEffect(layoutMode, page) {
-                letterBoundsRoot.clear()
-            }
-            var lettersRootOrigin by remember { mutableStateOf(Offset.Zero) }
-            var lettersBoxSize by remember { mutableStateOf(IntSize.Zero) }
+            val keyDescriptors = remember { mutableStateMapOf<String, MultiTouchKeyDescriptor>() }
+            val pressedKeyIds = remember { mutableStateMapOf<String, Int>() }
             val swipeTrailPoints = remember { mutableStateListOf<Offset>() }
-            var isSwipeGestureActive by remember { mutableStateOf(false) }
+            var gridRootOrigin by remember { mutableStateOf(Offset.Zero) }
+            var gridBoxSize by remember { mutableStateOf(IntSize.Zero) }
+
+            LaunchedEffect(layoutMode, page, displayNumberRow) {
+                keyDescriptors.clear()
+                pressedKeyIds.clear()
+            }
 
             val latestCanSwipe by rememberUpdatedState(canSwipeLetters)
             val latestOnSwipeWord by rememberUpdatedState(onSwipeWord)
             val latestExtraVocab by rememberUpdatedState(extraVocabulary)
             val latestIsUpper by rememberUpdatedState(showShiftKey && isUpper)
             val latestShiftState by rememberUpdatedState(shiftState)
+            val latestEmitChar by rememberUpdatedState(::emitChar)
+            val latestOnKeyPress by rememberUpdatedState(onKeyPress)
+            val latestFireFeedback by rememberUpdatedState(::fireFeedback)
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .testTag("keyboard_touch_surface")
                     .onGloballyPositioned { coords ->
-                        lettersRootOrigin = coords.positionInRoot()
-                        lettersBoxSize = coords.size
+                        gridRootOrigin = coords.positionInRoot()
+                        gridBoxSize = coords.size
                     }
                     .pointerInput(Unit) {
-                        val swipeSlopPx = 18.dp.toPx()
-                        awaitEachGesture {
-                            val down = awaitFirstDown(
-                                requireUnconsumed = false,
-                                pass = PointerEventPass.Initial
-                            )
-                            if (!latestCanSwipe) return@awaitEachGesture
+                        val swipeSlopPx = 20.dp.toPx()
+                        val gapSnapRadiusPx = 14.dp.toPx()
 
-                            val trackingId: PointerId = down.id
-                            val startPos = down.position
-                            var engaged = false
-                            var abortedMultiTouch = false
-                            val localPoints = mutableListOf(startPos)
-                            val visitedChars = mutableListOf<Char>()
-
-                            fun hitLetter(localPt: Offset): Char? {
-                                val rootPt = lettersRootOrigin + localPt
-                                return letterBoundsRoot.entries.firstOrNull { (_, rect) ->
-                                    rect.contains(rootPt)
-                                }?.key
+                        fun resolveKey(localPt: Offset): MultiTouchKeyDescriptor? {
+                            val rootPt = gridRootOrigin + localPt
+                            // 1. Exact rect hit
+                            keyDescriptors.values.firstOrNull { it.rectInRoot.contains(rootPt) }?.let {
+                                return it
                             }
+                            // 2. Smart gap-snapping so landing on 4dp gaps never drops fast typing
+                            var closest: MultiTouchKeyDescriptor? = null
+                            var bestDist = gapSnapRadiusPx
+                            for (desc in keyDescriptors.values) {
+                                val r = desc.rectInRoot
+                                val clampedX = rootPt.x.coerceIn(r.left, r.right)
+                                val clampedY = rootPt.y.coerceIn(r.top, r.bottom)
+                                val d = hypot(rootPt.x - clampedX, rootPt.y - clampedY)
+                                if (d < bestDist) {
+                                    bestDist = d
+                                    closest = desc
+                                }
+                            }
+                            return closest
+                        }
 
-                            hitLetter(startPos)?.let { visitedChars.add(it) }
+                        fun incPress(keyId: String?) {
+                            if (keyId != null) {
+                                pressedKeyIds[keyId] = (pressedKeyIds[keyId] ?: 0) + 1
+                            }
+                        }
 
+                        fun decPress(keyId: String?) {
+                            if (keyId != null) {
+                                val next = (pressedKeyIds[keyId] ?: 0) - 1
+                                if (next <= 0) pressedKeyIds.remove(keyId) else pressedKeyIds[keyId] = next
+                            }
+                        }
+
+                        val activeFingers = LinkedHashMap<PointerId, ActiveFingerState>()
+                        var multiTouchBurstActive = false
+
+                        awaitPointerEventScope {
                             while (true) {
-                                val event = awaitPointerEvent(pass = PointerEventPass.Initial)
-                                val pressedCount = event.changes.count { it.pressed }
-                                if (pressedCount > 1 && !engaged) {
-                                    // Two-thumb fast rolling tap detected: never treat as swipe
-                                    abortedMultiTouch = true
-                                    break
-                                }
-                                val change = event.changes.firstOrNull { it.id == trackingId } ?: break
-                                if (!change.pressed) {
-                                    break
-                                }
-                                val pos = change.position
-                                val travel = hypot(pos.x - startPos.x, pos.y - startPos.y)
-                                if (!engaged && travel >= swipeSlopPx) {
-                                    engaged = true
-                                    isSwipeGestureActive = true
-                                    swipeTrailPoints.clear()
-                                    swipeTrailPoints.addAll(localPoints)
-                                }
-                                if (engaged) {
-                                    val last = localPoints.lastOrNull()
-                                    if (last == null || hypot(pos.x - last.x, pos.y - last.y) >= 4f) {
-                                        localPoints.add(pos)
-                                        swipeTrailPoints.add(pos)
-                                        hitLetter(pos)?.let { ch ->
-                                            if (visitedChars.lastOrNull() != ch) {
-                                                visitedChars.add(ch)
+                                val event = awaitPointerEvent(pass = PointerEventPass.Main)
+                                for (change in event.changes) {
+                                    val pid = change.id
+                                    val wasDown = activeFingers.containsKey(pid)
+
+                                    // Finger DOWN
+                                    if (change.pressed && !wasDown) {
+                                        val hit = resolveKey(change.position)
+                                        if (hit != null) {
+                                            change.consume()
+                                            val finger = ActiveFingerState(
+                                                pointerId = pid,
+                                                currentKeyId = hit.id,
+                                                startLocalPos = change.position
+                                            )
+                                            finger.localPoints.add(change.position)
+                                            hit.letterChar?.let { finger.visitedChars.add(it) }
+                                            activeFingers[pid] = finger
+                                            incPress(hit.id)
+                                            // Zero-latency instant feedback on pointer DOWN
+                                            latestFireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_TAP)
+
+                                            if (activeFingers.size > 1) {
+                                                // Simultaneous multi-finger typing: cancel any pending swipe immediately
+                                                multiTouchBurstActive = true
+                                                swipeTrailPoints.clear()
+                                                activeFingers.values.forEach { it.isSwiping = false }
+                                            }
+                                        }
+                                        continue
+                                    }
+
+                                    val finger = activeFingers[pid] ?: continue
+
+                                    // Finger MOVE
+                                    if (change.pressed) {
+                                        change.consume()
+                                        val pos = change.position
+                                        val hit = resolveKey(pos)
+                                        val canSwipeThisFinger = latestCanSwipe &&
+                                            !multiTouchBurstActive &&
+                                            activeFingers.size == 1 &&
+                                            finger.visitedChars.isNotEmpty()
+
+                                        if (canSwipeThisFinger) {
+                                            val travel = hypot(
+                                                pos.x - finger.startLocalPos.x,
+                                                pos.y - finger.startLocalPos.y
+                                            )
+                                            if (!finger.isSwiping && travel >= swipeSlopPx) {
+                                                finger.isSwiping = true
+                                                swipeTrailPoints.clear()
+                                                swipeTrailPoints.addAll(finger.localPoints)
+                                            }
+                                            if (finger.isSwiping) {
+                                                val last = finger.localPoints.lastOrNull()
+                                                if (last == null || hypot(pos.x - last.x, pos.y - last.y) >= 4f) {
+                                                    finger.localPoints.add(pos)
+                                                    swipeTrailPoints.add(pos)
+                                                    hit?.letterChar?.let { ch ->
+                                                        if (finger.visitedChars.lastOrNull() != ch) {
+                                                            finger.visitedChars.add(ch)
+                                                        }
+                                                    }
+                                                }
+                                            } else {
+                                                finger.localPoints.add(pos)
+                                            }
+                                        }
+
+                                        // Update highlighted key if finger slides onto neighboring key (non-swipe)
+                                        if (!finger.isSwiping && hit != null && hit.id != finger.currentKeyId) {
+                                            decPress(finger.currentKeyId)
+                                            finger.currentKeyId = hit.id
+                                            incPress(hit.id)
+                                        }
+                                        continue
+                                    }
+
+                                    // Finger UP
+                                    change.consume()
+                                    activeFingers.remove(pid)
+                                    decPress(finger.currentKeyId)
+
+                                    if (finger.isSwiping && finger.visitedChars.size >= 2) {
+                                        val w = gridBoxSize.width.toFloat().coerceAtLeast(1f)
+                                        val h = gridBoxSize.height.toFloat().coerceAtLeast(1f)
+                                        val normalizedPts = finger.localPoints.map { pt ->
+                                            (pt.x / w).coerceIn(0f, 1f) to (pt.y / h).coerceIn(0f, 1f)
+                                        }
+                                        val normalizedCenters = buildMap<Char, Pair<Float, Float>> {
+                                            keyDescriptors.values.forEach { d ->
+                                                val ch = d.letterChar ?: return@forEach
+                                                val c = d.rectInRoot.center - gridRootOrigin
+                                                put(ch, (c.x / w).coerceIn(0f, 1f) to (c.y / h).coerceIn(0f, 1f))
+                                            }
+                                        }
+                                        val matches = Sl8WordSuggester.decodeSwipePath(
+                                            visitedKeys = finger.visitedChars,
+                                            normalizedPoints = normalizedPts,
+                                            keyCenters = normalizedCenters,
+                                            extraVocabulary = latestExtraVocab,
+                                            limit = 3
+                                        ).map { word ->
+                                            if (latestIsUpper) {
+                                                if (latestShiftState == ShiftState.CAPS_LOCK) word.uppercase()
+                                                else word.replaceFirstChar { it.uppercase() }
+                                            } else {
+                                                word
+                                            }
+                                        }
+                                        val top = matches.firstOrNull()
+                                        if (!top.isNullOrEmpty()) {
+                                            latestFireFeedback(Sl8KeySound.RETURN, Sl8HapticStrength.KEY_ACTION)
+                                            latestOnSwipeWord?.invoke(top, matches)
+                                            if (latestShiftState == ShiftState.SINGLE) {
+                                                shiftState = ShiftState.OFF
+                                            }
+                                        }
+                                    } else {
+                                        val targetDesc = finger.currentKeyId?.let { keyDescriptors[it] }
+                                        if (targetDesc != null) {
+                                            if (targetDesc.id.startsWith("num_")) {
+                                                latestOnKeyPress(targetDesc.label)
+                                            } else {
+                                                latestEmitChar(targetDesc.label)
                                             }
                                         }
                                     }
-                                } else {
-                                    localPoints.add(pos)
-                                }
-                            }
 
-                            if (!abortedMultiTouch && engaged && visitedChars.size >= 2) {
-                                val w = lettersBoxSize.width.toFloat().coerceAtLeast(1f)
-                                val h = lettersBoxSize.height.toFloat().coerceAtLeast(1f)
-                                val normalizedPts = localPoints.map { pt ->
-                                    (pt.x / w).coerceIn(0f, 1f) to (pt.y / h).coerceIn(0f, 1f)
-                                }
-                                val normalizedCenters = letterBoundsRoot.mapValues { (_, rect) ->
-                                    val c = rect.center - lettersRootOrigin
-                                    (c.x / w).coerceIn(0f, 1f) to (c.y / h).coerceIn(0f, 1f)
-                                }
-                                val matches = Sl8WordSuggester.decodeSwipePath(
-                                    visitedKeys = visitedChars,
-                                    normalizedPoints = normalizedPts,
-                                    keyCenters = normalizedCenters,
-                                    extraVocabulary = latestExtraVocab,
-                                    limit = 3
-                                ).map { word ->
-                                    if (latestIsUpper) {
-                                        if (latestShiftState == ShiftState.CAPS_LOCK) word.uppercase()
-                                        else word.replaceFirstChar { it.uppercase() }
-                                    } else {
-                                        word
-                                    }
-                                }
-                                val top = matches.firstOrNull()
-                                if (!top.isNullOrEmpty()) {
-                                    fireFeedback(Sl8KeySound.RETURN, Sl8HapticStrength.KEY_ACTION)
-                                    latestOnSwipeWord?.invoke(top, matches)
-                                    if (latestShiftState == ShiftState.SINGLE) {
-                                        shiftState = ShiftState.OFF
+                                    if (activeFingers.isEmpty()) {
+                                        multiTouchBurstActive = false
+                                        swipeTrailPoints.clear()
                                     }
                                 }
                             }
-
-                            isSwipeGestureActive = false
-                            swipeTrailPoints.clear()
                         }
                     }
             ) {
@@ -879,42 +999,80 @@ fun Sl8BuiltInKeyboard(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(verticalSpacing)
                 ) {
+                    // Optional Dedicated Number Row (1–0) participating in multi-touch engine
+                    if (displayNumberRow) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("keyboard_number_row"),
+                            horizontalArrangement = Arrangement.spacedBy(keyGap)
+                        ) {
+                            numberRowKeys.forEach { digit ->
+                                val keyId = "num_$digit"
+                                Sl8MultiTouchKeyCap(
+                                    label = digit,
+                                    keyHeight = numberKeyHeight,
+                                    fontSizeSp = if (isLandscape) 12f else 13.5f,
+                                    keyShape = keyShape,
+                                    palette = palette,
+                                    isPressed = (pressedKeyIds[keyId] ?: 0) > 0,
+                                    isActionStyle = true,
+                                    onAccessibleClick = {
+                                        fireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_TAP)
+                                        onKeyPress(digit)
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .onGloballyPositioned { coords ->
+                                            keyDescriptors[keyId] = MultiTouchKeyDescriptor(
+                                                id = keyId,
+                                                label = digit,
+                                                letterChar = null,
+                                                rectInRoot = coords.boundsInRoot()
+                                            )
+                                        }
+                                        .testTag(keyTestTag(digit))
+                                )
+                            }
+                        }
+                    }
+
                     // Row 1
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(keyGap)
                     ) {
-                        row1.forEach { key ->
+                        row1.forEachIndexed { idx, key ->
                             val letterChar = if (page == KeyboardPage.LETTERS) {
                                 key.firstOrNull()?.takeIf { it.isLetter() }?.lowercaseChar()
                             } else null
+                            val keyId = "r1_${idx}_$key"
                             val resolvedTag = if (page == KeyboardPage.LETTERS && letterChar == null) {
                                 "key_top_${keyTestTag(key)}"
                             } else {
                                 keyTestTag(key)
                             }
-                            Sl8KeyCap(
+                            Sl8MultiTouchKeyCap(
                                 label = key,
                                 keyHeight = keyHeight,
                                 fontSizeSp = keyFontSize,
                                 keyShape = keyShape,
                                 palette = palette,
-                                isSwipeBlocking = { isSwipeGestureActive },
-                                onDownFeedback = {
+                                isPressed = (pressedKeyIds[keyId] ?: 0) > 0,
+                                onAccessibleClick = {
                                     fireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_TAP)
+                                    emitChar(key)
                                 },
-                                onClick = { emitChar(key) },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .then(
-                                        if (letterChar != null) {
-                                            Modifier.onGloballyPositioned { coords ->
-                                                letterBoundsRoot[letterChar] = coords.boundsInRoot()
-                                            }
-                                        } else {
-                                            Modifier
-                                        }
-                                    )
+                                    .onGloballyPositioned { coords ->
+                                        keyDescriptors[keyId] = MultiTouchKeyDescriptor(
+                                            id = keyId,
+                                            label = key,
+                                            letterChar = letterChar,
+                                            rectInRoot = coords.boundsInRoot()
+                                        )
+                                    }
                                     .testTag(resolvedTag)
                             )
                         }
@@ -927,38 +1085,38 @@ fun Sl8BuiltInKeyboard(
                             .padding(horizontal = row2SideInset),
                         horizontalArrangement = Arrangement.spacedBy(keyGap)
                     ) {
-                        row2.forEach { key ->
+                        row2.forEachIndexed { idx, key ->
                             val letterChar = if (page == KeyboardPage.LETTERS) {
                                 key.firstOrNull()?.takeIf { it.isLetter() }?.lowercaseChar()
                             } else null
-                            Sl8KeyCap(
+                            val keyId = "r2_${idx}_$key"
+                            Sl8MultiTouchKeyCap(
                                 label = key,
                                 keyHeight = keyHeight,
                                 fontSizeSp = keyFontSize,
                                 keyShape = keyShape,
                                 palette = palette,
-                                isSwipeBlocking = { isSwipeGestureActive },
-                                onDownFeedback = {
+                                isPressed = (pressedKeyIds[keyId] ?: 0) > 0,
+                                onAccessibleClick = {
                                     fireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_TAP)
+                                    emitChar(key)
                                 },
-                                onClick = { emitChar(key) },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .then(
-                                        if (letterChar != null) {
-                                            Modifier.onGloballyPositioned { coords ->
-                                                letterBoundsRoot[letterChar] = coords.boundsInRoot()
-                                            }
-                                        } else {
-                                            Modifier
-                                        }
-                                    )
+                                    .onGloballyPositioned { coords ->
+                                        keyDescriptors[keyId] = MultiTouchKeyDescriptor(
+                                            id = keyId,
+                                            label = key,
+                                            letterChar = letterChar,
+                                            rectInRoot = coords.boundsInRoot()
+                                        )
+                                    }
                                     .testTag(keyTestTag(key))
                             )
                         }
                     }
 
-                    // Row 3: Shift/Clear (LETTERS) or Secondary Symbol Page (=\< / 123) + Keys + Backspace
+                    // Row 3: Shift/Clear + Keys + Backspace
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(keyGap),
@@ -1043,32 +1201,32 @@ fun Sl8BuiltInKeyboard(
                             }
                         }
 
-                        row3.forEach { key ->
+                        row3.forEachIndexed { idx, key ->
                             val letterChar = if (page == KeyboardPage.LETTERS) {
                                 key.firstOrNull()?.takeIf { it.isLetter() }?.lowercaseChar()
                             } else null
-                            Sl8KeyCap(
+                            val keyId = "r3_${idx}_$key"
+                            Sl8MultiTouchKeyCap(
                                 label = key,
                                 keyHeight = keyHeight,
                                 fontSizeSp = keyFontSize,
                                 keyShape = keyShape,
                                 palette = palette,
-                                isSwipeBlocking = { isSwipeGestureActive },
-                                onDownFeedback = {
+                                isPressed = (pressedKeyIds[keyId] ?: 0) > 0,
+                                onAccessibleClick = {
                                     fireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_TAP)
+                                    emitChar(key)
                                 },
-                                onClick = { emitChar(key) },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .then(
-                                        if (letterChar != null) {
-                                            Modifier.onGloballyPositioned { coords ->
-                                                letterBoundsRoot[letterChar] = coords.boundsInRoot()
-                                            }
-                                        } else {
-                                            Modifier
-                                        }
-                                    )
+                                    .onGloballyPositioned { coords ->
+                                        keyDescriptors[keyId] = MultiTouchKeyDescriptor(
+                                            id = keyId,
+                                            label = key,
+                                            letterChar = letterChar,
+                                            rectInRoot = coords.boundsInRoot()
+                                        )
+                                    }
                                     .testTag(keyTestTag(key))
                             )
                         }
@@ -1080,9 +1238,6 @@ fun Sl8BuiltInKeyboard(
                             onDownFeedback = {
                                 fireFeedback(Sl8KeySound.DELETE, Sl8HapticStrength.KEY_ACTION)
                             },
-                            onWordRepeatFeedback = {
-                                fireFeedback(Sl8KeySound.DELETE, Sl8HapticStrength.KEY_TAP)
-                            },
                             onBackspace = onBackspace,
                             onBackspaceWord = onBackspaceWord,
                             modifier = Modifier
@@ -1092,69 +1247,66 @@ fun Sl8BuiltInKeyboard(
                     }
                 }
 
-                // Glowing Swipe-to-Type Trail Overlay
-                if (isSwipeGestureActive && swipeTrailPoints.size >= 2) {
+                // Glowing electric cyan swipe-to-type trajectory overlay
+                if (swipeTrailPoints.size >= 2) {
                     Canvas(modifier = Modifier.matchParentSize()) {
-                        val trailPath = Path().apply {
+                        val path = Path().apply {
                             moveTo(swipeTrailPoints.first().x, swipeTrailPoints.first().y)
                             for (i in 1 until swipeTrailPoints.size) {
                                 lineTo(swipeTrailPoints[i].x, swipeTrailPoints[i].y)
                             }
                         }
                         drawPath(
-                            path = trailPath,
-                            color = palette.accentColor.copy(alpha = 0.28f),
-                            style = Stroke(width = 16.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                            path = path,
+                            color = palette.accentColor.copy(alpha = 0.30f),
+                            style = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                         )
                         drawPath(
-                            path = trailPath,
+                            path = path,
                             color = palette.brightAccentColor,
-                            style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                            style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                         )
                     }
                 }
             }
 
-            // Row 4: Mode Toggle (123/ABC) + Comma (,) + Blank Frosted Spacebar Trackpad + Period (.) + Submit
+            // Row 4: ?123/ABC + Comma + Clean Spacebar (Cursor Trackpad) + Period + Submit/Return
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(keyGap),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Sl8ActionKeyCap(
-                    label = if (page == KeyboardPage.LETTERS) "123" else "ABC",
+                    label = if (page == KeyboardPage.LETTERS) "?123" else "ABC",
                     isAccent = page != KeyboardPage.LETTERS,
                     keyHeight = keyHeight,
                     fontSizeSp = actionFontSize,
                     keyShape = keyShape,
                     palette = palette,
                     onDownFeedback = {
-                        fireFeedback(Sl8KeySound.RETURN, Sl8HapticStrength.KEY_ACTION)
+                        fireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_ACTION)
                     },
                     onClick = {
-                        page = if (page == KeyboardPage.LETTERS) {
-                            KeyboardPage.SYMBOLS_1
-                        } else {
-                            KeyboardPage.LETTERS
-                        }
+                        page = if (page == KeyboardPage.LETTERS) KeyboardPage.SYMBOLS_1 else KeyboardPage.LETTERS
                     },
                     modifier = Modifier
-                        .weight(1.35f)
+                        .weight(1.4f)
                         .testTag("key_mode_toggle")
                 )
 
-                Sl8KeyCap(
+                Sl8FastActionKeyCap(
                     label = ",",
                     keyHeight = keyHeight,
                     fontSizeSp = if (isLandscape) 15f else 17f,
                     keyShape = keyShape,
                     palette = palette,
+                    isActionStyle = true,
                     onDownFeedback = {
                         fireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_TAP)
                     },
-                    onClick = { emitChar(",") },
+                    onClick = { onKeyPress(",") },
                     modifier = Modifier
-                        .weight(0.9f)
+                        .weight(0.95f)
                         .testTag("key_COMMA")
                 )
 
@@ -1163,30 +1315,31 @@ fun Sl8BuiltInKeyboard(
                     keyShape = keyShape,
                     palette = palette,
                     onDownFeedback = {
-                        fireFeedback(Sl8KeySound.SPACE, Sl8HapticStrength.KEY_TAP)
+                        fireFeedback(Sl8KeySound.SPACE, Sl8HapticStrength.KEY_ACTION)
                     },
-                    onCursorStepFeedback = {
+                    onCursorTickFeedback = {
                         fireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_TAP)
                     },
-                    onClick = { onKeyPress(" ") },
+                    onSpacePress = { onKeyPress(" ") },
                     onMoveCursor = onMoveCursor,
                     modifier = Modifier
-                        .weight(3.2f)
+                        .weight(4.1f)
                         .testTag("key_space")
                 )
 
-                Sl8KeyCap(
+                Sl8FastActionKeyCap(
                     label = ".",
                     keyHeight = keyHeight,
                     fontSizeSp = if (isLandscape) 15f else 17f,
                     keyShape = keyShape,
                     palette = palette,
+                    isActionStyle = true,
                     onDownFeedback = {
                         fireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_TAP)
                     },
-                    onClick = { emitChar(".") },
+                    onClick = { onKeyPress(".") },
                     modifier = Modifier
-                        .weight(0.9f)
+                        .weight(0.95f)
                         .testTag("key_PERIOD")
                 )
 
@@ -1202,7 +1355,7 @@ fun Sl8BuiltInKeyboard(
                     },
                     onClick = onSubmit,
                     modifier = Modifier
-                        .weight(1.65f)
+                        .weight(1.6f)
                         .testTag("key_submit")
                 )
             }
@@ -1214,12 +1367,10 @@ private fun keyTestTag(key: String): String {
     return when (key) {
         "," -> "key_COMMA"
         "." -> "key_PERIOD"
-        ";" -> "key_SEMICOLON"
-        ":" -> "key_COLON"
         "'" -> "key_APOSTROPHE"
         "\"" -> "key_QUOTE"
-        "!" -> "key_EXCLAIM"
         "?" -> "key_QUESTION"
+        "!" -> "key_EXCLAMATION"
         "@" -> "key_AT"
         "#" -> "key_HASH"
         "$" -> "key_DOLLAR"
@@ -1229,20 +1380,14 @@ private fun keyTestTag(key: String): String {
         "+" -> "key_PLUS"
         "(" -> "key_LPAREN"
         ")" -> "key_RPAREN"
-        "*" -> "key_STAR"
-        "~" -> "key_TILDE"
-        "`" -> "key_BACKTICK"
-        "|" -> "key_PIPE"
-        "\\" -> "key_BACKSLASH"
+        "*" -> "key_ASTERISK"
+        ":" -> "key_COLON"
+        ";" -> "key_SEMICOLON"
         "/" -> "key_SLASH"
-        "^" -> "key_CARET"
+        "\\" -> "key_BACKSLASH"
         "=" -> "key_EQUALS"
         "<" -> "key_LT"
         ">" -> "key_GT"
-        "[" -> "key_LBRACKET"
-        "]" -> "key_RBRACKET"
-        "{" -> "key_LBRACE"
-        "}" -> "key_RBRACE"
         "_" -> "key_UNDERSCORE"
         else -> "key_${key.uppercase()}"
     }
@@ -1250,43 +1395,65 @@ private fun keyTestTag(key: String): String {
 
 @Composable
 private fun Sl8SuggestionChip(
-    word: String,
+    item: Sl8SuggestionItem,
     isPrimary: Boolean,
-    chipHeight: Dp = 38.dp,
-    keyShape: KeyboardKeyShape = KeyboardKeyShape.SHARP,
+    chipHeight: Dp,
+    keyShape: KeyboardKeyShape,
     palette: KeyboardVisualPalette,
     onDownFeedback: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var isPressed by remember { mutableStateOf(false) }
+    val bgColor = when {
+        isPressed -> palette.pressedBg
+        item.isSpellCorrection -> palette.accentColor.copy(alpha = 0.22f)
+        isPrimary -> palette.submitBg
+        else -> palette.actionKeyBg
+    }
+    val borderColor = when {
+        isPressed || item.isSpellCorrection -> palette.brightAccentColor
+        isPrimary -> palette.accentColor.copy(alpha = 0.65f)
+        else -> palette.keyBorder.copy(alpha = 0.65f)
+    }
 
-    Box(
+    Row(
         modifier = modifier
             .height(chipHeight)
             .sl8KeySurface(
                 keyShape = keyShape,
-                backgroundColor = when {
-                    isPressed -> palette.pressedBg
-                    isPrimary -> palette.submitBg
-                    else -> palette.actionKeyBg
-                },
-                borderWidth = if (isPressed || isPrimary) 0.9.dp else 0.75.dp,
-                borderColor = if (isPressed || isPrimary) palette.accentColor.copy(alpha = 0.78f) else palette.keyBorder
+                backgroundColor = bgColor,
+                borderWidth = if (isPressed || isPrimary || item.isSpellCorrection) 1.dp else 0.7.dp,
+                borderColor = borderColor
             )
-            .sl8FastKeyTouch(
+            .sl8FastActionTouch(
                 onPressedChange = { isPressed = it },
                 onDownFeedback = onDownFeedback,
                 onTrigger = onClick
             )
-            .padding(horizontal = 8.dp),
-        contentAlignment = Alignment.Center
+            .padding(horizontal = 6.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        if (item.isSpellCorrection) {
+            Icon(
+                imageVector = Icons.Outlined.Check,
+                contentDescription = null,
+                tint = palette.brightAccentColor,
+                modifier = Modifier.size(12.dp)
+            )
+            Spacer(modifier = Modifier.width(3.dp))
+        }
         Text(
-            text = word,
+            text = item.word,
+            style = MaterialTheme.typography.labelMedium,
             fontFamily = palette.fontFamily,
-            fontSize = if (chipHeight < 32.dp) 11.sp else 12.sp,
-            color = if (isPrimary || isPressed) palette.accentColor else BrushedSilver,
+            fontSize = if (chipHeight <= 28.dp) 11.sp else 12.5.sp,
+            color = when {
+                isPressed || item.isSpellCorrection -> palette.brightAccentColor
+                isPrimary -> palette.accentColor
+                else -> CyberWhite
+            },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -1294,22 +1461,258 @@ private fun Sl8SuggestionChip(
 }
 
 @Composable
-private fun Sl8SpaceKeyCap(
-    keyHeight: Dp = 47.dp,
-    keyShape: KeyboardKeyShape = KeyboardKeyShape.SHARP,
+private fun Sl8MultiTouchKeyCap(
+    label: String,
+    keyHeight: Dp,
+    fontSizeSp: Float,
+    keyShape: KeyboardKeyShape,
+    palette: KeyboardVisualPalette,
+    isPressed: Boolean,
+    onAccessibleClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isActionStyle: Boolean = false
+) {
+    val bgColor = when {
+        isPressed -> palette.pressedBg
+        isActionStyle -> palette.actionKeyBg
+        else -> palette.keyBg
+    }
+    val borderColor = if (isPressed) palette.accentColor else palette.keyBorder
+
+    Box(
+        modifier = modifier
+            .height(keyHeight)
+            .sl8KeySurface(
+                keyShape = keyShape,
+                backgroundColor = bgColor,
+                borderWidth = if (isPressed) 1.2.dp else 0.75.dp,
+                borderColor = borderColor
+            )
+            .semantics {
+                role = Role.Button
+                onClick {
+                    onAccessibleClick()
+                    true
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            fontFamily = palette.fontFamily,
+            fontSize = fontSizeSp.sp,
+            color = if (isPressed) palette.brightAccentColor else CyberWhite
+        )
+    }
+}
+
+@Composable
+private fun Sl8FastActionKeyCap(
+    label: String,
+    keyHeight: Dp,
+    fontSizeSp: Float,
+    keyShape: KeyboardKeyShape,
     palette: KeyboardVisualPalette,
     onDownFeedback: () -> Unit,
-    onCursorStepFeedback: () -> Unit = {},
     onClick: () -> Unit,
-    onMoveCursor: ((Int) -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    isActionStyle: Boolean = false
+) {
+    var isPressed by remember { mutableStateOf(false) }
+    val bgColor = when {
+        isPressed -> palette.pressedBg
+        isActionStyle -> palette.actionKeyBg
+        else -> palette.keyBg
+    }
+    val borderColor = if (isPressed) palette.accentColor else palette.keyBorder
+
+    Box(
+        modifier = modifier
+            .height(keyHeight)
+            .sl8KeySurface(
+                keyShape = keyShape,
+                backgroundColor = bgColor,
+                borderWidth = if (isPressed) 1.2.dp else 0.75.dp,
+                borderColor = borderColor
+            )
+            .sl8FastActionTouch(
+                onPressedChange = { isPressed = it },
+                onDownFeedback = onDownFeedback,
+                onTrigger = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            fontFamily = palette.fontFamily,
+            fontSize = fontSizeSp.sp,
+            color = if (isPressed) palette.brightAccentColor else CyberWhite
+        )
+    }
+}
+
+@Composable
+private fun Sl8ShiftKeyCap(
+    shiftState: ShiftState,
+    keyHeight: Dp,
+    keyShape: KeyboardKeyShape,
+    palette: KeyboardVisualPalette,
+    onDownFeedback: () -> Unit,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var isPressed by remember { mutableStateOf(false) }
-    var isTrackpadActive by remember { mutableStateOf(false) }
-    val spaceDesc = stringResource(R.string.cd_keyboard_space)
+    val isActive = shiftState != ShiftState.OFF
+    val bgColor = when {
+        isPressed -> palette.pressedBg
+        shiftState == ShiftState.CAPS_LOCK -> palette.accentColor.copy(alpha = 0.24f)
+        isActive -> palette.submitBg
+        else -> palette.actionKeyBg
+    }
+    val borderColor = if (isActive || isPressed) palette.accentColor else palette.keyBorder
+
+    Box(
+        modifier = modifier
+            .height(keyHeight)
+            .sl8KeySurface(
+                keyShape = keyShape,
+                backgroundColor = bgColor,
+                borderWidth = if (isActive || isPressed) 1.15.dp else 0.75.dp,
+                borderColor = borderColor
+            )
+            .sl8FastActionTouch(
+                onPressedChange = { isPressed = it },
+                onDownFeedback = onDownFeedback,
+                onTrigger = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.KeyboardCapslock,
+            contentDescription = "Shift",
+            tint = if (isActive || isPressed) palette.brightAccentColor else CyberWhite,
+            modifier = Modifier.size(if (keyHeight <= 30.dp) 16.dp else 20.dp)
+        )
+        if (shiftState == ShiftState.CAPS_LOCK) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 3.dp)
+                    .width(12.dp)
+                    .height(2.dp)
+                    .background(palette.accentColor)
+            )
+        }
+    }
+}
+
+@Composable
+private fun Sl8BackspaceKeyCap(
+    keyHeight: Dp,
+    keyShape: KeyboardKeyShape,
+    palette: KeyboardVisualPalette,
+    onDownFeedback: () -> Unit,
+    onBackspace: () -> Unit,
+    onBackspaceWord: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var isPressed by remember { mutableStateOf(false) }
+    val desc = stringResource(R.string.cd_keyboard_backspace)
     val latestOnDownFeedback by rememberUpdatedState(onDownFeedback)
-    val latestOnStepFeedback by rememberUpdatedState(onCursorStepFeedback)
-    val latestOnClick by rememberUpdatedState(onClick)
+    val latestOnBackspace by rememberUpdatedState(onBackspace)
+    val latestOnBackspaceWord by rememberUpdatedState(onBackspaceWord)
+
+    Box(
+        modifier = modifier
+            .height(keyHeight)
+            .sl8KeySurface(
+                keyShape = keyShape,
+                backgroundColor = if (isPressed) palette.pressedBg else palette.actionKeyBg,
+                borderWidth = if (isPressed) 1.2.dp else 0.75.dp,
+                borderColor = if (isPressed) palette.accentColor else palette.keyBorder
+            )
+            .semantics {
+                contentDescription = desc
+                role = Role.Button
+                onClick {
+                    latestOnDownFeedback()
+                    latestOnBackspace()
+                    true
+                }
+                onLongClick {
+                    latestOnDownFeedback()
+                    latestOnBackspaceWord()
+                    true
+                }
+            }
+            .pointerInput(Unit) {
+                coroutineScope {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        down.consume()
+                        isPressed = true
+                        latestOnDownFeedback()
+
+                        var didWordRepeat = false
+                        val repeatJob = launch {
+                            delay(380L)
+                            didWordRepeat = true
+                            while (true) {
+                                latestOnDownFeedback()
+                                latestOnBackspaceWord()
+                                delay(165L)
+                            }
+                        }
+
+                        var releasedNormally = false
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                releasedNormally = change.changedToUpIgnoreConsumed()
+                                change.consume()
+                                break
+                            }
+                        }
+
+                        repeatJob.cancel()
+                        isPressed = false
+                        if (releasedNormally && !didWordRepeat) {
+                            latestOnBackspace()
+                        }
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Outlined.Backspace,
+            contentDescription = null,
+            tint = if (isPressed) palette.brightAccentColor else CyberWhite,
+            modifier = Modifier.size(if (keyHeight <= 30.dp) 15.dp else 18.dp)
+        )
+    }
+}
+
+@Composable
+private fun Sl8SpaceKeyCap(
+    keyHeight: Dp,
+    keyShape: KeyboardKeyShape,
+    palette: KeyboardVisualPalette,
+    onDownFeedback: () -> Unit,
+    onCursorTickFeedback: () -> Unit,
+    onSpacePress: () -> Unit,
+    onMoveCursor: ((Int) -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    var isPressed by remember { mutableStateOf(false) }
+    var isSlidingCursor by remember { mutableStateOf(false) }
+    val desc = stringResource(R.string.cd_keyboard_space)
+    val latestOnDownFeedback by rememberUpdatedState(onDownFeedback)
+    val latestOnCursorTick by rememberUpdatedState(onCursorTickFeedback)
+    val latestOnSpacePress by rememberUpdatedState(onSpacePress)
     val latestOnMoveCursor by rememberUpdatedState(onMoveCursor)
 
     Box(
@@ -1318,37 +1721,37 @@ private fun Sl8SpaceKeyCap(
             .sl8KeySurface(
                 keyShape = keyShape,
                 backgroundColor = when {
-                    isTrackpadActive -> palette.submitBg
+                    isSlidingCursor -> palette.accentColor.copy(alpha = 0.28f)
                     isPressed -> palette.pressedBg
                     else -> palette.keyBg
                 },
-                borderWidth = if (isPressed || isTrackpadActive) 1.2.dp else 0.75.dp,
-                borderColor = if (isPressed || isTrackpadActive) palette.accentColor else palette.keyBorder
+                borderWidth = if (isPressed || isSlidingCursor) 1.2.dp else 0.75.dp,
+                borderColor = if (isPressed || isSlidingCursor) palette.accentColor else palette.keyBorder
             )
             .semantics {
+                contentDescription = desc
                 role = Role.Button
-                contentDescription = spaceDesc
                 onClick {
                     latestOnDownFeedback()
-                    latestOnClick()
+                    latestOnSpacePress()
                     true
                 }
             }
             .pointerInput(Unit) {
-                val tolerancePx = 18.dp.toPx()
-                val engageDragPx = 12.dp.toPx()
+                val slideStartThresholdPx = 14.dp.toPx()
                 val stepPx = 14.dp.toPx()
+                val tolerancePx = 18.dp.toPx()
+
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     down.consume()
                     isPressed = true
+                    isSlidingCursor = false
                     latestOnDownFeedback()
 
-                    val moveCallback = latestOnMoveCursor
                     val startX = down.position.x
-                    var accumDx = 0f
-                    var lastX = startX
-                    var trackpadEngaged = false
+                    var lastStepX = startX
+                    var consumedAsSlide = false
                     var releasedInside = false
 
                     while (true) {
@@ -1365,126 +1768,62 @@ private fun Sl8SpaceKeyCap(
                             break
                         }
 
-                        if (moveCallback != null) {
+                        val cursorCallback = latestOnMoveCursor
+                        if (cursorCallback != null) {
                             val curX = change.position.x
-                            if (!trackpadEngaged && abs(curX - startX) >= engageDragPx) {
-                                trackpadEngaged = true
-                                isTrackpadActive = true
-                                accumDx = curX - startX
-                            } else if (trackpadEngaged) {
-                                accumDx += (curX - lastX)
+                            if (!consumedAsSlide && abs(curX - startX) >= slideStartThresholdPx) {
+                                consumedAsSlide = true
+                                isSlidingCursor = true
+                                lastStepX = startX
                             }
-                            lastX = curX
-
-                            if (trackpadEngaged) {
-                                change.consume()
-                                while (abs(accumDx) >= stepPx) {
-                                    val dir = if (accumDx > 0f) 1 else -1
-                                    latestOnStepFeedback()
-                                    moveCallback(dir)
-                                    accumDx -= dir * stepPx
+                            if (consumedAsSlide) {
+                                val deltaX = curX - lastStepX
+                                val steps = (deltaX / stepPx).toInt()
+                                if (steps != 0) {
+                                    cursorCallback(steps)
+                                    latestOnCursorTick()
+                                    lastStepX += steps * stepPx
                                 }
+                                change.consume()
                             }
                         }
                     }
 
                     isPressed = false
-                    isTrackpadActive = false
-                    if (!trackpadEngaged && releasedInside) {
-                        latestOnClick()
+                    isSlidingCursor = false
+                    if (!consumedAsSlide && releasedInside) {
+                        latestOnSpacePress()
                     }
                 }
             },
         contentAlignment = Alignment.Center
     ) {
-        if (isTrackpadActive) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = "<",
-                    fontFamily = palette.fontFamily,
-                    fontSize = 11.sp,
-                    color = palette.accentColor
+        Box(
+            modifier = Modifier
+                .width(if (isSlidingCursor) 62.dp else 36.dp)
+                .height(2.dp)
+                .background(
+                    if (isPressed || isSlidingCursor) {
+                        palette.brightAccentColor
+                    } else {
+                        palette.accentColor.copy(alpha = 0.55f)
+                    }
                 )
-                Box(
-                    modifier = Modifier
-                        .width(52.dp)
-                        .height(3.dp)
-                        .clip(CircleShape)
-                        .background(palette.brightAccentColor)
-                )
-                Text(
-                    text = ">",
-                    fontFamily = palette.fontFamily,
-                    fontSize = 11.sp,
-                    color = palette.accentColor
-                )
-            }
-        } else {
-            Box(
-                modifier = Modifier
-                    .width(42.dp)
-                    .height(2.5.dp)
-                    .clip(CircleShape)
-                    .background(if (isPressed) palette.accentColor else BrushedSilver.copy(alpha = 0.5f))
-            )
-        }
-    }
-}
-
-@Composable
-private fun Sl8ShiftKeyCap(
-    shiftState: ShiftState,
-    keyHeight: Dp = 47.dp,
-    keyShape: KeyboardKeyShape = KeyboardKeyShape.SHARP,
-    palette: KeyboardVisualPalette,
-    onDownFeedback: () -> Unit,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var isPressed by remember { mutableStateOf(false) }
-    val active = shiftState != ShiftState.OFF || isPressed
-
-    Box(
-        modifier = modifier
-            .height(keyHeight)
-            .sl8KeySurface(
-                keyShape = keyShape,
-                backgroundColor = if (active) palette.pressedBg else palette.actionKeyBg,
-                borderWidth = if (shiftState == ShiftState.CAPS_LOCK) 1.4.dp else if (active) 1.dp else 0.75.dp,
-                borderColor = if (active) palette.accentColor else palette.keyBorder
-            )
-            .sl8FastKeyTouch(
-                onPressedChange = { isPressed = it },
-                onDownFeedback = onDownFeedback,
-                onTrigger = onClick
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.KeyboardCapslock,
-            contentDescription = "Shift",
-            tint = if (active) palette.accentColor else BrushedSilver,
-            modifier = Modifier.size(if (keyHeight < 36.dp) 17.dp else 19.dp)
         )
     }
 }
 
 @Composable
-private fun Sl8KeyCap(
+private fun Sl8ActionKeyCap(
     label: String,
-    keyHeight: Dp = 47.dp,
-    keyShape: KeyboardKeyShape = KeyboardKeyShape.SHARP,
+    isAccent: Boolean,
+    keyHeight: Dp,
+    fontSizeSp: Float,
+    keyShape: KeyboardKeyShape,
     palette: KeyboardVisualPalette,
     onDownFeedback: () -> Unit,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    isSwipeBlocking: () -> Boolean = { false },
-    fontSizeSp: Float = 15f,
-    isActionStyle: Boolean = false,
-    textColor: Color = BrushedSilver
+    modifier: Modifier = Modifier
 ) {
     var isPressed by remember { mutableStateOf(false) }
 
@@ -1495,14 +1834,13 @@ private fun Sl8KeyCap(
                 keyShape = keyShape,
                 backgroundColor = when {
                     isPressed -> palette.pressedBg
-                    isActionStyle -> palette.actionKeyBg
-                    else -> palette.keyBg
+                    isAccent -> palette.submitBg
+                    else -> palette.actionKeyBg
                 },
-                borderWidth = if (isPressed) 1.2.dp else 0.75.dp,
-                borderColor = if (isPressed) palette.accentColor else palette.keyBorder
+                borderWidth = if (isPressed || isAccent) 1.1.dp else 0.75.dp,
+                borderColor = if (isPressed || isAccent) palette.accentColor else palette.keyBorder
             )
-            .sl8FastKeyTouch(
-                isSwipeBlocking = isSwipeBlocking,
+            .sl8FastActionTouch(
                 onPressedChange = { isPressed = it },
                 onDownFeedback = onDownFeedback,
                 onTrigger = onClick
@@ -1511,149 +1849,10 @@ private fun Sl8KeyCap(
     ) {
         Text(
             text = label,
+            style = MaterialTheme.typography.labelSmall,
             fontFamily = palette.fontFamily,
             fontSize = fontSizeSp.sp,
-            color = if (isPressed) palette.brightAccentColor else textColor,
-            maxLines = 1,
-            softWrap = false
-        )
-    }
-}
-
-@Composable
-private fun Sl8ActionKeyCap(
-    label: String,
-    isAccent: Boolean,
-    keyHeight: Dp = 47.dp,
-    fontSizeSp: Float = 11f,
-    keyShape: KeyboardKeyShape = KeyboardKeyShape.SHARP,
-    palette: KeyboardVisualPalette,
-    onDownFeedback: () -> Unit,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var isPressed by remember { mutableStateOf(false) }
-    val lit = isAccent || isPressed
-
-    Box(
-        modifier = modifier
-            .height(keyHeight)
-            .sl8KeySurface(
-                keyShape = keyShape,
-                backgroundColor = if (lit) palette.pressedBg else palette.actionKeyBg,
-                borderWidth = if (lit) 1.dp else 0.75.dp,
-                borderColor = if (lit) palette.accentColor else palette.keyBorder
-            )
-            .sl8FastKeyTouch(
-                onPressedChange = { isPressed = it },
-                onDownFeedback = onDownFeedback,
-                onTrigger = onClick
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            fontFamily = palette.fontFamily,
-            fontSize = fontSizeSp.sp,
-            color = if (lit) palette.accentColor else BrushedSilver.copy(alpha = 0.85f),
-            maxLines = 1,
-            softWrap = false
-        )
-    }
-}
-
-@Composable
-private fun Sl8BackspaceKeyCap(
-    keyHeight: Dp = 47.dp,
-    keyShape: KeyboardKeyShape = KeyboardKeyShape.SHARP,
-    palette: KeyboardVisualPalette,
-    onDownFeedback: () -> Unit,
-    onWordRepeatFeedback: () -> Unit = onDownFeedback,
-    onBackspace: () -> Unit,
-    onBackspaceWord: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var isPressed by remember { mutableStateOf(false) }
-    val desc = stringResource(R.string.cd_keyboard_backspace)
-    val latestOnDownFeedback by rememberUpdatedState(onDownFeedback)
-    val latestOnWordRepeatFeedback by rememberUpdatedState(onWordRepeatFeedback)
-    val latestOnBackspace by rememberUpdatedState(onBackspace)
-    val latestOnBackspaceWord by rememberUpdatedState(onBackspaceWord)
-
-    Box(
-        modifier = modifier
-            .height(keyHeight)
-            .sl8KeySurface(
-                keyShape = keyShape,
-                backgroundColor = if (isPressed) palette.pressedBg else palette.actionKeyBg,
-                borderWidth = if (isPressed) 1.dp else 0.75.dp,
-                borderColor = if (isPressed) palette.accentColor else palette.keyBorder
-            )
-            .semantics {
-                role = Role.Button
-                contentDescription = desc
-                onClick {
-                    latestOnDownFeedback()
-                    latestOnBackspace()
-                    true
-                }
-                onLongClick {
-                    latestOnWordRepeatFeedback()
-                    latestOnBackspaceWord()
-                    true
-                }
-            }
-            .pointerInput(Unit) {
-                val tolerancePx = 16.dp.toPx()
-                coroutineScope {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        down.consume()
-                        isPressed = true
-                        latestOnDownFeedback()
-
-                        var repeatedWord = false
-                        val repeatJob = launch {
-                            delay(380L)
-                            repeatedWord = true
-                            while (true) {
-                                latestOnWordRepeatFeedback()
-                                latestOnBackspaceWord()
-                                delay(115L)
-                            }
-                        }
-
-                        var releasedInside = false
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) {
-                                val pos = change.position
-                                releasedInside = change.changedToUpIgnoreConsumed() &&
-                                    pos.x >= -tolerancePx &&
-                                    pos.x <= size.width + tolerancePx &&
-                                    pos.y >= -tolerancePx &&
-                                    pos.y <= size.height + tolerancePx
-                                change.consume()
-                                break
-                            }
-                        }
-
-                        repeatJob.cancel()
-                        isPressed = false
-                        if (!repeatedWord && releasedInside) {
-                            latestOnBackspace()
-                        }
-                    }
-                }
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = Icons.AutoMirrored.Outlined.Backspace,
-            contentDescription = null,
-            tint = if (isPressed) palette.accentColor else BrushedSilver,
-            modifier = Modifier.size(if (keyHeight < 36.dp) 16.dp else 18.dp)
+            color = if (isAccent || isPressed) palette.accentColor else TitaniumSilver
         )
     }
 }
@@ -1662,54 +1861,57 @@ private fun Sl8BackspaceKeyCap(
 private fun Sl8SubmitKeyCap(
     label: String,
     enabled: Boolean,
-    keyHeight: Dp = 47.dp,
-    fontSizeSp: Float = 11f,
-    keyShape: KeyboardKeyShape = KeyboardKeyShape.SHARP,
+    keyHeight: Dp,
+    fontSizeSp: Float,
+    keyShape: KeyboardKeyShape,
     palette: KeyboardVisualPalette,
     onDownFeedback: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var isPressed by remember { mutableStateOf(false) }
+    val bgColor = when {
+        !enabled -> palette.actionKeyBg
+        isPressed -> palette.pressedBg
+        else -> palette.submitBg
+    }
+    val borderColor = when {
+        !enabled -> palette.keyBorder
+        isPressed -> palette.brightAccentColor
+        else -> palette.accentColor
+    }
 
     Row(
         modifier = modifier
             .height(keyHeight)
             .sl8KeySurface(
                 keyShape = keyShape,
-                backgroundColor = when {
-                    !enabled -> palette.actionKeyBg
-                    isPressed -> palette.accentColor.copy(alpha = 0.34f)
-                    else -> palette.submitBg
-                },
-                borderWidth = if (enabled) 1.1.dp else 0.75.dp,
-                borderColor = if (enabled) palette.accentColor else palette.keyBorder
+                backgroundColor = bgColor,
+                borderWidth = if (enabled) 1.15.dp else 0.75.dp,
+                borderColor = borderColor
             )
-            .sl8FastKeyTouch(
+            .sl8FastActionTouch(
                 enabled = enabled,
                 onPressedChange = { isPressed = it },
                 onDownFeedback = onDownFeedback,
                 onTrigger = onClick
-            )
-            .padding(horizontal = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
+            ),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             imageVector = Icons.AutoMirrored.Outlined.KeyboardReturn,
             contentDescription = null,
-            tint = if (enabled) palette.accentColor else TitaniumSilver.copy(alpha = 0.5f),
-            modifier = Modifier.size(if (keyHeight < 36.dp) 13.dp else 14.dp)
+            tint = if (enabled) palette.brightAccentColor else TitaniumSilver.copy(alpha = 0.45f),
+            modifier = Modifier.size(if (keyHeight <= 30.dp) 13.dp else 15.dp)
         )
         Spacer(modifier = Modifier.width(3.dp))
         Text(
             text = label,
+            style = MaterialTheme.typography.labelSmall,
             fontFamily = palette.fontFamily,
             fontSize = fontSizeSp.sp,
-            color = if (enabled) palette.accentColor else TitaniumSilver.copy(alpha = 0.5f),
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Clip
+            color = if (enabled) palette.brightAccentColor else TitaniumSilver.copy(alpha = 0.45f)
         )
     }
 }

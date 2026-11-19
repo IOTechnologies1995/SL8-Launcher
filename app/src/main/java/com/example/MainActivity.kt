@@ -1,19 +1,13 @@
 package com.example
 
 import android.Manifest
-import android.app.KeyguardManager
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
 import android.appwidget.AppWidgetManager
-import android.content.IntentFilter
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.os.Build
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -21,10 +15,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -37,6 +29,7 @@ import com.example.data.Sl8WidgetHelper
 import com.example.data.TelemetryMonitor
 import com.example.data.WeatherRepository
 import com.example.ime.Sl8SpeechController
+import com.example.model.LauncherUiState
 import com.example.model.Sl8WidgetEntry
 import com.example.ui.screens.LauncherHomeScreen
 import com.example.ui.theme.Sl8Theme
@@ -113,14 +106,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private val screenOffReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == Intent.ACTION_SCREEN_OFF) {
-                viewModel.lockLauncherIfEnabled()
-            }
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -138,22 +123,9 @@ class MainActivity : ComponentActivity() {
             onErrorOrUnavailable = { launchVoiceRecognizerFallback() }
         )
 
-        val screenFilter = IntentFilter(Intent.ACTION_SCREEN_OFF)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(screenOffReceiver, screenFilter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("DEPRECATION")
-            registerReceiver(screenOffReceiver, screenFilter)
-        }
-
         setContent {
             Sl8Theme {
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-                val isLocked = (uiState as? com.example.model.LauncherUiState.Ready)?.isLocked == true
-
-                LaunchedEffect(isLocked) {
-                    syncShowWhenLocked(isLocked)
-                }
 
                 LauncherHomeScreen(
                     uiState = uiState,
@@ -173,6 +145,10 @@ class MainActivity : ComponentActivity() {
                     onSubmitSearchLaunch = viewModel::submitSearchLaunch,
                     onOpenSettings = viewModel::openSettings,
                     onCloseSettings = viewModel::closeSettings,
+                    onOpenKeyboardSettings = viewModel::openKeyboardSettings,
+                    onCloseKeyboardSettings = viewModel::closeKeyboardSettings,
+                    onExpandNotificationShade = viewModel::expandNotificationShade,
+                    onMediaKey = viewModel::dispatchMediaKey,
                     onOpenMappings = viewModel::openMappings,
                     onCloseMappings = viewModel::closeMappings,
                     onDismissDefaultDialog = viewModel::dismissDefaultLauncherDialog,
@@ -202,6 +178,7 @@ class MainActivity : ComponentActivity() {
                     onSetKeyboardHapticLevel = viewModel::setKeyboardHapticLevel,
                     onSetKeyboardShowNumberRow = viewModel::setKeyboardShowNumberRow,
                     onSetKeyboardSuggestionsEnabled = viewModel::setKeyboardSuggestionsEnabled,
+                    onSetKeyboardSpellCheckEnabled = viewModel::setKeyboardSpellCheckEnabled,
                     onSetKeyboardSwipeEnabled = viewModel::setKeyboardSwipeEnabled,
                     onSetWallpaperPreset = viewModel::setWallpaperPreset,
                     onPickCustomWallpaper = {
@@ -219,16 +196,13 @@ class MainActivity : ComponentActivity() {
                     onSyncWeatherGps = { requestWeatherLocationOrSync() },
                     onSyncWeatherCity = viewModel::syncWeatherForCity,
                     onWeatherClick = {
-                        val ready = uiState as? com.example.model.LauncherUiState.Ready
+                        val ready = uiState as? LauncherUiState.Ready
                         if (ready?.preferences?.weatherLatitude != null) {
                             viewModel.refreshWeather(force = true)
                         } else {
                             requestWeatherLocationOrSync()
                         }
                     },
-                    onSetLockscreenEnabled = viewModel::setLockscreenEnabled,
-                    onSetLockscreenWallpaper = viewModel::openLiveWallpaperSetter,
-                    onOpenSystemSecuritySettings = viewModel::openSystemSecuritySettings,
                     onSetClockFontStyle = viewModel::setClockFontStyle,
                     onSetClockToneMode = viewModel::setClockToneMode,
                     onSetClockScaleMode = viewModel::setClockScaleMode,
@@ -236,10 +210,6 @@ class MainActivity : ComponentActivity() {
                     onSetClockShowDate = viewModel::setClockShowDate,
                     onSetClockShowSecondsBar = viewModel::setClockShowSecondsBar,
                     onReplaceSearchWord = viewModel::replaceSearchWord,
-                    onUnlockScreen = {
-                        viewModel.unlockLauncher()
-                        dismissKeyguardIfNeeded()
-                    },
                     onResetLayout = viewModel::resetLayout,
                     onSetKeyboardSoundProfile = viewModel::setKeyboardSoundProfile,
                     onSetKeyboardKeyShape = viewModel::setKeyboardKeyShape,
@@ -259,6 +229,8 @@ class MainActivity : ComponentActivity() {
                     onCloseFolderAddAppPicker = viewModel::closeFolderAddAppPicker,
                     onAddAppToFolder = viewModel::addAppToFolder,
                     onRemoveAppFromFolder = viewModel::removeAppFromFolder,
+                    onMergeAppsIntoFolder = viewModel::mergeAppsIntoFolder,
+                    onMoveAppIntoFolder = viewModel::moveAppIntoFolder,
                     availableWidgets = availableWidgetsState.value,
                     onOpenWidgetPicker = {
                         availableWidgetsState.value = widgetHelper.loadInstalledProviders()
@@ -290,7 +262,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun triggerInAppVoiceInput() {
-        val ready = viewModel.uiState.value as? com.example.model.LauncherUiState.Ready
+        val ready = viewModel.uiState.value as? LauncherUiState.Ready
         if (ready?.isVoiceListening == true) {
             speechController?.stop()
             return
@@ -418,7 +390,6 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         speechController?.destroy()
         speechController = null
-        runCatching { unregisterReceiver(screenOffReceiver) }
         super.onDestroy()
     }
 
@@ -443,33 +414,12 @@ class MainActivity : ComponentActivity() {
         controller.hide(WindowInsetsCompat.Type.statusBars())
     }
 
-    private fun syncShowWhenLocked(show: Boolean) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            setShowWhenLocked(show)
-        } else {
-            @Suppress("DEPRECATION")
-            if (show) {
-                window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
-            } else {
-                window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
-            }
-        }
-    }
-
-    private fun dismissKeyguardIfNeeded() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager ?: return
-            if (km.isKeyguardLocked) {
-                km.requestDismissKeyguard(this, null)
-            }
-        }
-    }
-
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) {
             viewModel.closeDrawer()
             viewModel.closeSettings()
+            viewModel.closeKeyboardSettings()
             viewModel.closeMappings()
             viewModel.closeContextMenu()
             viewModel.cancelReassignSlot()

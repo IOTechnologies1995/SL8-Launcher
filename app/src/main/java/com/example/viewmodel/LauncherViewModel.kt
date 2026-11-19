@@ -62,6 +62,7 @@ class LauncherViewModel(
         val isDrawerOpen: Boolean = false,
         val isKeyboardOpen: Boolean = false,
         val isSettingsOpen: Boolean = false,
+        val isKeyboardSettingsOpen: Boolean = false,
         val isMappingsOpen: Boolean = false,
         val dismissedDefaultPrompt: Boolean = false,
         val contextMenuApp: InstalledApp? = null,
@@ -71,8 +72,6 @@ class LauncherViewModel(
         val isDefaultLauncher: Boolean = false,
         val isImeEnabled: Boolean = false,
         val isImeDefault: Boolean = false,
-        val isLocked: Boolean = false,
-        val isLockWallpaperActive: Boolean = false,
         val isVoiceListening: Boolean = false,
         val isWeatherLoading: Boolean = false,
         val openFolderId: String? = null,
@@ -85,22 +84,9 @@ class LauncherViewModel(
         InteractionState(
             isDefaultLauncher = appRepository.isDefaultLauncher(),
             isImeEnabled = appRepository.isSl8KeyboardEnabled(),
-            isImeDefault = appRepository.isSl8KeyboardDefault(),
-            isLockWallpaperActive = appRepository.isSl8WallpaperActive()
+            isImeDefault = appRepository.isSl8KeyboardDefault()
         )
     )
-
-    private var currentLockscreenEnabled = true
-
-    init {
-        viewModelScope.launch {
-            val initialPrefs = prefsRepository.preferencesFlow.first()
-            currentLockscreenEnabled = initialPrefs.lockscreenEnabled
-            if (initialPrefs.lockscreenEnabled) {
-                interactionState.value = interactionState.value.copy(isLocked = true)
-            }
-        }
-    }
 
     private var launchJob: Job? = null
 
@@ -136,12 +122,10 @@ class LauncherViewModel(
             }
         }
 
-        currentLockscreenEnabled = prefs.lockscreenEnabled
-
-        val shouldShowDefaultDialog = !ui.isLocked &&
-            !ui.isDefaultLauncher &&
+        val shouldShowDefaultDialog = !ui.isDefaultLauncher &&
             !ui.dismissedDefaultPrompt &&
             !ui.isSettingsOpen &&
+            !ui.isKeyboardSettingsOpen &&
             !ui.isMappingsOpen &&
             !ui.isWidgetPickerOpen &&
             ui.openFolderId == null &&
@@ -162,6 +146,7 @@ class LauncherViewModel(
             isDrawerOpen = ui.isDrawerOpen,
             isKeyboardOpen = ui.isKeyboardOpen,
             isSettingsOpen = ui.isSettingsOpen,
+            isKeyboardSettingsOpen = ui.isKeyboardSettingsOpen,
             isMappingsOpen = ui.isMappingsOpen,
             showDefaultLauncherDialog = shouldShowDefaultDialog,
             contextMenuApp = ui.contextMenuApp,
@@ -171,8 +156,6 @@ class LauncherViewModel(
             isDefaultLauncher = ui.isDefaultLauncher,
             isImeEnabled = ui.isImeEnabled,
             isImeDefault = ui.isImeDefault,
-            isLocked = ui.isLocked,
-            isLockWallpaperActive = ui.isLockWallpaperActive,
             searchCursorIndex = ui.searchCursorIndex.coerceIn(0, ui.searchQuery.length),
             isVoiceListening = ui.isVoiceListening,
             isWeatherLoading = ui.isWeatherLoading,
@@ -191,13 +174,20 @@ class LauncherViewModel(
         interactionState.value = interactionState.value.copy(
             isDefaultLauncher = appRepository.isDefaultLauncher(),
             isImeEnabled = appRepository.isSl8KeyboardEnabled(),
-            isImeDefault = appRepository.isSl8KeyboardDefault(),
-            isLockWallpaperActive = appRepository.isSl8WallpaperActive()
+            isImeDefault = appRepository.isSl8KeyboardDefault()
         )
     }
 
     fun dismissDefaultLauncherDialog() {
         interactionState.value = interactionState.value.copy(dismissedDefaultPrompt = true)
+    }
+
+    fun expandNotificationShade() {
+        appRepository.expandNotificationShade()
+    }
+
+    fun dispatchMediaKey(keyCode: Int) {
+        telemetryMonitor.dispatchMediaKey(keyCode)
     }
 
     fun onAppTapped(app: InstalledApp, slotKey: String) {
@@ -238,6 +228,7 @@ class LauncherViewModel(
             isDrawerOpen = true,
             isKeyboardOpen = withKeyboard,
             isSettingsOpen = false,
+            isKeyboardSettingsOpen = false,
             isMappingsOpen = false,
             contextMenuApp = null,
             contextMenuSlotTarget = null
@@ -367,31 +358,12 @@ class LauncherViewModel(
         )
     }
 
-    fun lockLauncher() {
-        interactionState.value = interactionState.value.copy(
-            isLocked = true,
-            isSettingsOpen = false,
-            isMappingsOpen = false,
-            contextMenuApp = null,
-            contextMenuSlotTarget = null,
-            reassignTargetSlot = null,
-            iconOverrideTargetApp = null
-        )
-    }
-
-    fun lockLauncherIfEnabled() {
-        if (currentLockscreenEnabled) {
-            lockLauncher()
-        }
-    }
-
-    fun unlockLauncher() {
-        interactionState.value = interactionState.value.copy(isLocked = false)
-    }
+    // --- Independent Homescreen & Keyboard Settings ---
 
     fun openSettings() {
         interactionState.value = interactionState.value.copy(
             isSettingsOpen = true,
+            isKeyboardSettingsOpen = false,
             contextMenuApp = null,
             contextMenuSlotTarget = null
         )
@@ -401,6 +373,21 @@ class LauncherViewModel(
         interactionState.value = interactionState.value.copy(
             isSettingsOpen = false,
             isMappingsOpen = false
+        )
+    }
+
+    fun openKeyboardSettings() {
+        interactionState.value = interactionState.value.copy(
+            isKeyboardSettingsOpen = true,
+            isSettingsOpen = false,
+            contextMenuApp = null,
+            contextMenuSlotTarget = null
+        )
+    }
+
+    fun closeKeyboardSettings() {
+        interactionState.value = interactionState.value.copy(
+            isKeyboardSettingsOpen = false
         )
     }
 
@@ -606,11 +593,15 @@ class LauncherViewModel(
         viewModelScope.launch { prefsRepository.setKeyboardSuggestionsEnabled(enabled) }
     }
 
+    fun setKeyboardSpellCheckEnabled(enabled: Boolean) {
+        viewModelScope.launch { prefsRepository.setKeyboardSpellCheckEnabled(enabled) }
+    }
+
     fun setKeyboardSwipeEnabled(enabled: Boolean) {
         viewModelScope.launch { prefsRepository.setKeyboardSwipeEnabled(enabled) }
     }
 
-    // --- App Folders Management ---
+    // --- App Folders Management (including Drag-and-Drop Creation & Merging) ---
 
     fun openFolder(folderId: String) {
         interactionState.value = interactionState.value.copy(
@@ -645,6 +636,63 @@ class LauncherViewModel(
 
     fun closeFolderAddAppPicker() {
         interactionState.value = interactionState.value.copy(folderAddAppTargetId = null)
+    }
+
+    fun mergeAppsIntoFolder(draggedApp: InstalledApp, targetApp: InstalledApp) {
+        if (draggedApp.uniqueKey == targetApp.uniqueKey) return
+        val ready = uiState.value as? LauncherUiState.Ready
+        viewModelScope.launch {
+            val prefs = prefsRepository.preferencesFlow.first()
+            val nextIndex = prefs.homeFolders.size + 1
+            val folderId = "fld_${System.currentTimeMillis()}_$nextIndex"
+            val folderName = targetApp.glyphCategory.name
+                .takeIf { it != "CUSTOM_EXTRACTED" }
+                ?: "FOLDER $nextIndex"
+            val newFolder = Sl8AppFolder(
+                id = folderId,
+                name = folderName,
+                appKeys = listOf(targetApp.uniqueKey, draggedApp.uniqueKey)
+            )
+            prefsRepository.setHomeFolders(prefs.homeFolders + newFolder)
+
+            // Keep home grid tidy by removing the two grouped apps from loose home slots
+            val currentHomeKeys = ready?.homeApps?.map { it.uniqueKey }
+                ?: prefs.pinnedHomeKeys
+            if (currentHomeKeys != null) {
+                val pruned = currentHomeKeys.filterNot {
+                    it == draggedApp.uniqueKey || it == targetApp.uniqueKey
+                }
+                prefsRepository.setPinnedHomeKeys(pruned)
+            }
+
+            interactionState.value = interactionState.value.copy(
+                contextMenuApp = null,
+                contextMenuSlotTarget = null,
+                openFolderId = folderId
+            )
+        }
+    }
+
+    fun moveAppIntoFolder(draggedApp: InstalledApp, folderId: String) {
+        val ready = uiState.value as? LauncherUiState.Ready
+        viewModelScope.launch {
+            val prefs = prefsRepository.preferencesFlow.first()
+            val updated = prefs.homeFolders.map { folder ->
+                if (folder.id == folderId && !folder.appKeys.contains(draggedApp.uniqueKey)) {
+                    folder.copy(appKeys = folder.appKeys + draggedApp.uniqueKey)
+                } else {
+                    folder
+                }
+            }
+            prefsRepository.setHomeFolders(updated)
+
+            val currentHomeKeys = ready?.homeApps?.map { it.uniqueKey }
+                ?: prefs.pinnedHomeKeys
+            if (currentHomeKeys != null) {
+                val pruned = currentHomeKeys.filterNot { it == draggedApp.uniqueKey }
+                prefsRepository.setPinnedHomeKeys(pruned)
+            }
+        }
     }
 
     fun createFolder(initialApp: InstalledApp? = null, openAfter: Boolean = true) {
@@ -920,11 +968,6 @@ class LauncherViewModel(
         }
     }
 
-    fun setLockscreenEnabled(enabled: Boolean) {
-        currentLockscreenEnabled = enabled
-        viewModelScope.launch { prefsRepository.setLockscreenEnabled(enabled) }
-    }
-
     fun setClockFontStyle(style: ClockFontStyle) {
         viewModelScope.launch { prefsRepository.setClockFontStyle(style) }
     }
@@ -968,14 +1011,6 @@ class LauncherViewModel(
         } else {
             appRepository.showInputMethodPicker()
         }
-    }
-
-    fun openLiveWallpaperSetter() {
-        appRepository.openLiveWallpaperSetter()
-    }
-
-    fun openSystemSecuritySettings() {
-        appRepository.openSystemSecuritySettings()
     }
 
     private fun curateDefaultDockApps(allApps: List<InstalledApp>): List<InstalledApp> {

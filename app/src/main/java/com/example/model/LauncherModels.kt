@@ -77,11 +77,17 @@ enum class KeyboardKeyShape {
     UNDERLINE
 }
 
-enum class KeyboardLayoutMode {
-    QWERTY,
-    COLEMAK,
-    DVORAK,
-    AZERTY
+enum class KeyboardLayoutMode(
+    val shortLabel: String,
+    val regionTag: String
+) {
+    QWERTY("US QWERTY", "EN-US"),
+    QWERTY_UK("UK QWERTY", "EN-GB"),
+    AZERTY("FR AZERTY", "FR-FR"),
+    QWERTZ_DE("DE QWERTZ", "DE-DE"),
+    QWERTY_ES("ES QWERTY", "ES-ES"),
+    COLEMAK("COLEMAK", "ERGO"),
+    DVORAK("DVORAK", "ERGO")
 }
 
 enum class Sl8WallpaperPreset {
@@ -152,25 +158,28 @@ data class InstalledApp(
 }
 
 data class DeviceTelemetry(
+    val carrierName: String = "",
     val batteryPercent: Int = 100,
     val isCharging: Boolean = false,
     val isWifiConnected: Boolean = false,
     val wifiLabel: String = "WIFI",
     val isCellularConnected: Boolean = false,
     val cellularSignalLevel: Int = 0, // 0..4 bars, -1 when no SIM/unavailable
-    val isSimReady: Boolean = false
+    val isSimReady: Boolean = false,
+    val isAudioPlaying: Boolean = false,
+    val audioStreamLabel: String = "MEDIA"
 )
 
 data class LauncherPreferences(
     val iconTone: IconToneMode = IconToneMode.SILVER,
     val iconRenderMode: IconRenderMode = IconRenderMode.MINIMAL_INTERPRETED,
     val gridColumns: Int = 4,
-    val glowDurationMs: Long = 320L,
+    val glowDurationMs: Long = 280L,
     val keyboardSoundEnabled: Boolean = true,
     val keyboardHapticEnabled: Boolean = true,
     val keyboardHeightMode: KeyboardHeightMode = KeyboardHeightMode.STANDARD,
     val keyboardAccentMode: KeyboardAccentMode = KeyboardAccentMode.CYAN,
-    val keyboardFrostMode: KeyboardFrostMode = KeyboardFrostMode.FROSTED,
+    val keyboardFrostMode: KeyboardFrostMode = KeyboardFrostMode.SHEER,
     val keyboardFontStyle: KeyboardFontStyle = KeyboardFontStyle.JETBRAINS_MONO,
     val keyboardHapticLevel: KeyboardHapticLevel = KeyboardHapticLevel.CRISP,
     val keyboardSoundProfile: KeyboardSoundProfile = KeyboardSoundProfile.CRYSTAL,
@@ -178,10 +187,11 @@ data class LauncherPreferences(
     val keyboardLayoutMode: KeyboardLayoutMode = KeyboardLayoutMode.QWERTY,
     val keyboardShowNumberRow: Boolean = false,
     val keyboardSuggestionsEnabled: Boolean = true,
+    val keyboardSpellCheckEnabled: Boolean = true,
     val keyboardSwipeEnabled: Boolean = true,
     val wallpaperPreset: Sl8WallpaperPreset = Sl8WallpaperPreset.OBSIDIAN_HORIZON,
     val customWallpaperPath: String? = null,
-    val weatherEnabled: Boolean = false,
+    val weatherEnabled: Boolean = true,
     val weatherUseFahrenheit: Boolean = true,
     val weatherCityName: String = "",
     val weatherLatitude: Double? = null,
@@ -190,7 +200,6 @@ data class LauncherPreferences(
     val weatherCode: Int? = null,
     val weatherIsDay: Boolean = true,
     val weatherLastUpdatedMs: Long = 0L,
-    val lockscreenEnabled: Boolean = true,
     val clockFontStyle: ClockFontStyle = ClockFontStyle.JURA,
     val clockToneMode: ClockToneMode = ClockToneMode.SILVER,
     val clockScaleMode: ClockScaleMode = ClockScaleMode.STANDARD,
@@ -219,6 +228,7 @@ sealed interface LauncherUiState {
         val isDrawerOpen: Boolean,
         val isKeyboardOpen: Boolean,
         val isSettingsOpen: Boolean,
+        val isKeyboardSettingsOpen: Boolean = false,
         val isMappingsOpen: Boolean,
         val showDefaultLauncherDialog: Boolean,
         val contextMenuApp: InstalledApp?,
@@ -228,8 +238,6 @@ sealed interface LauncherUiState {
         val isDefaultLauncher: Boolean,
         val isImeEnabled: Boolean,
         val isImeDefault: Boolean,
-        val isLocked: Boolean = false,
-        val isLockWallpaperActive: Boolean = false,
         val searchCursorIndex: Int = searchQuery.length,
         val isVoiceListening: Boolean = false,
         val isWeatherLoading: Boolean = false,

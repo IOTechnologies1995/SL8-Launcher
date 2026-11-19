@@ -12,16 +12,16 @@ private val Sl8DarkColorScheme = darkColorScheme(
     onPrimary = ObsidianVoid,
     primaryContainer = CyanSubtle,
     onPrimaryContainer = CyanBright,
-    secondary = BrushedSilver,
+    secondary = CyberWhite,
     onSecondary = ObsidianVoid,
     secondaryContainer = ObsidianElevated,
-    onSecondaryContainer = BrushedSilver,
+    onSecondaryContainer = CyberWhite,
     tertiary = TitaniumSilver,
     onTertiary = ObsidianVoid,
     background = ObsidianVoid,
-    onBackground = BrushedSilver,
+    onBackground = CyberWhite,
     surface = ObsidianSurface,
-    onSurface = BrushedSilver,
+    onSurface = CyberWhite,
     surfaceVariant = ObsidianElevated,
     onSurfaceVariant = TitaniumSilver,
     outline = GunmetalSilver,
@@ -29,10 +29,10 @@ private val Sl8DarkColorScheme = darkColorScheme(
 )
 
 private val Sl8Shapes = Shapes(
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(32.dp)
+    small = RoundedCornerShape(0.dp),
+    medium = RoundedCornerShape(0.dp),
+    large = RoundedCornerShape(0.dp),
+    extraLarge = RoundedCornerShape(0.dp)
 )
 
 @Composable

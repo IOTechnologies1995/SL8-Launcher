@@ -1,6 +1,5 @@
 package com.example.data
 
-import android.app.WallpaperManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -22,7 +21,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.example.model.GlyphCategory
 import com.example.model.InstalledApp
-import com.example.wallpaper.Sl8LockscreenWallpaperService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -294,52 +292,15 @@ class AppRepository(private val context: Context) {
         }
     }
 
-    fun isSl8WallpaperActive(): Boolean {
+    fun expandNotificationShade(): Boolean {
         return runCatching {
-            val wm = WallpaperManager.getInstance(context)
-            wm.wallpaperInfo?.packageName == selfPackageName
+            @Suppress("WrongConstant")
+            val statusBarService = context.getSystemService("statusbar") ?: return@runCatching false
+            val statusBarManager = Class.forName("android.app.StatusBarManager")
+            val expand = statusBarManager.getMethod("expandNotificationsPanel")
+            expand.invoke(statusBarService)
+            true
         }.getOrDefault(false)
-    }
-
-    fun openLiveWallpaperSetter() {
-        val component = ComponentName(context, Sl8LockscreenWallpaperService::class.java)
-        runCatching {
-            val intent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
-                putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, component)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-        }.onFailure {
-            runCatching {
-                val chooser = Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(chooser)
-            }.onFailure {
-                runCatching {
-                    val displaySettings = Intent(Settings.ACTION_DISPLAY_SETTINGS).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    context.startActivity(displaySettings)
-                }
-            }
-        }
-    }
-
-    fun openSystemSecuritySettings() {
-        runCatching {
-            val intent = Intent(Settings.ACTION_SECURITY_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-        }.onFailure {
-            runCatching {
-                val fallback = Intent(Settings.ACTION_SETTINGS).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(fallback)
-            }
-        }
     }
 
     private fun inferGlyphCategory(packageName: String, label: String): GlyphCategory {

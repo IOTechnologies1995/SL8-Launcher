@@ -2,10 +2,14 @@ package com.example.ui.components
 
 import java.util.Locale
 
+data class Sl8SuggestionItem(
+    val word: String,
+    val isSpellCorrection: Boolean = false
+)
+
 /**
- * Offline low-latency word prediction and typo correction engine for SL8 Keyboard.
- * Supports prefix completion, fuzzy 1-edit matching, contextual bigrams, and dynamic vocabulary
- * (such as installed app names when searching in the drawer).
+ * Offline low-latency word prediction, Damerau-Levenshtein spell checker, and swipe decoder
+ * for SL8 Cyber Keyboard.
  */
 object Sl8WordSuggester {
 
@@ -27,32 +31,80 @@ object Sl8WordSuggester {
         "alarm", "timer", "weather", "maps", "location", "wifi", "network", "battery", "signal",
         "update", "install", "download", "upload", "share", "save", "delete", "remove", "edit",
         "create", "build", "code", "file", "folder", "app", "apps", "launcher", "keyboard",
-        "lock", "unlock", "cyan", "silver", "black", "dark", "light", "sound", "haptic",
-        "where", "why", "who", "what", "when", "here", "always", "never", "maybe", "really",
-        "very", "much", "more", "many", "before", "around", "every", "still", "again", "right",
-        "left", "down", "next", "last", "long", "little", "thing", "things", "place", "friend",
-        "friends", "family", "love", "happy", "best", "better", "fast", "quick", "easy", "hard",
-        "wait", "meet", "meeting", "schedule", "plan", "project", "idea", "question", "answer",
-        "let", "keep", "put", "tell", "ask", "try", "feel", "seem", "leave", "play",
-        "run", "move", "live", "believe", "bring", "happen", "write", "provide", "sit", "stand",
-        "lose", "pay", "include", "continue", "set", "learn", "change", "lead", "understand",
-        "watch", "follow", "create", "speak", "read", "allow", "add", "spend", "grow", "walk",
-        "win", "offer", "remember", "consider", "appear", "buy", "serve", "expect", "stay",
-        "fall", "cut", "reach", "remain", "suggest", "raise", "pass", "sell", "require",
-        "report", "decide", "pull", "morning", "afternoon", "soon", "later", "already", "almost",
-        "enough", "everything", "everyone", "someone", "something", "nothing", "anything",
-        "world", "life", "hand", "part", "child", "eye", "woman", "man", "case", "week",
-        "company", "group", "problem", "fact", "money", "point", "story", "night", "water",
+        "cyan", "white", "grey", "gray", "silver", "black", "dark", "light", "sound", "haptic",
+        "where", "why", "here", "always", "never", "maybe", "really", "very", "much", "more",
+        "many", "before", "around", "every", "still", "again", "right", "left", "down", "next",
+        "last", "long", "little", "thing", "things", "place", "friend", "friends", "family",
+        "love", "happy", "best", "better", "fast", "quick", "easy", "hard", "wait", "meet",
+        "meeting", "schedule", "plan", "project", "idea", "question", "answer", "let", "keep",
+        "put", "tell", "ask", "try", "feel", "seem", "leave", "play", "run", "move", "live",
+        "believe", "bring", "happen", "write", "provide", "sit", "stand", "lose", "pay", "include",
+        "continue", "set", "learn", "change", "lead", "understand", "watch", "follow", "speak",
+        "read", "allow", "add", "spend", "grow", "walk", "win", "offer", "remember", "consider",
+        "appear", "buy", "serve", "expect", "stay", "fall", "cut", "reach", "remain", "suggest",
+        "raise", "pass", "sell", "require", "report", "decide", "pull", "afternoon", "soon",
+        "later", "already", "almost", "enough", "everything", "everyone", "someone", "something",
+        "nothing", "anything", "world", "life", "hand", "part", "child", "eye", "woman", "man",
+        "case", "company", "group", "problem", "fact", "money", "point", "story", "night", "water",
         "room", "mother", "area", "book", "lot", "study", "job", "word", "business", "issue",
         "side", "kind", "head", "house", "service", "power", "hour", "game", "line", "end",
         "member", "law", "car", "city", "community", "name", "team", "minute", "kid", "body",
-        "information", "back", "parent", "face", "others", "level", "door", "health", "person",
-        "art", "history", "party", "result", "reason", "research", "girl", "guy", "moment",
-        "air", "teacher", "force", "education", "drive", "account", "login", "password",
-        "connect", "connected", "offline", "online", "status", "active", "mode", "custom",
-        "default", "crystal", "future", "futuristic", "cyber", "matrix", "control", "device",
-        "android", "google", "sl8", "i", "i'm", "i'll", "i've", "it's", "don't", "can't",
-        "won't", "didn't", "you're", "we're", "they're", "that's", "what's", "let's"
+        "information", "parent", "face", "others", "level", "door", "health", "person", "art",
+        "history", "party", "result", "reason", "research", "girl", "guy", "moment", "air",
+        "teacher", "force", "education", "drive", "account", "login", "password", "connect",
+        "connected", "offline", "online", "status", "active", "mode", "custom", "default",
+        "crystal", "future", "futuristic", "cyber", "matrix", "control", "device", "android",
+        "google", "sl8", "receive", "separate", "definitely", "friend", "calendar", "weather",
+        "notification", "widget", "widgets", "wallpaper", "transparent", "glass", "floating",
+        "typing", "swipe", "voice", "spell", "language", "layout", "country", "carrier", "island",
+        "playing", "pause", "volume", "track", "audio", "stream", "display", "theme", "sharp",
+        "i", "i'm", "i'll", "i've", "it's", "don't", "can't", "won't", "didn't", "you're",
+        "we're", "they're", "that's", "what's", "let's", "doesn't", "isn't", "aren't", "wasn't"
+    ).distinct()
+
+    private val commonTypos: Map<String, String> = mapOf(
+        "teh" to "the",
+        "adn" to "and",
+        "taht" to "that",
+        "waht" to "what",
+        "whta" to "what",
+        "hte" to "the",
+        "recieve" to "receive",
+        "seperate" to "separate",
+        "definately" to "definitely",
+        "freind" to "friend",
+        "becuase" to "because",
+        "becasue" to "because",
+        "tomorow" to "tomorrow",
+        "tommorow" to "tomorrow",
+        "keybord" to "keyboard",
+        "keybaord" to "keyboard",
+        "wether" to "weather",
+        "weathr" to "weather",
+        "helo" to "hello",
+        "hllo" to "hello",
+        "thansk" to "thanks",
+        "thx" to "thanks",
+        "pls" to "please",
+        "plz" to "please",
+        "messege" to "message",
+        "mesage" to "message",
+        "camra" to "camera",
+        "setings" to "settings",
+        "widgt" to "widget",
+        "foldr" to "folder",
+        "lancher" to "launcher",
+        "notificaton" to "notification",
+        "wallpapr" to "wallpaper",
+        "im" to "I'm",
+        "dont" to "don't",
+        "cant" to "can't",
+        "wont" to "won't",
+        "didnt" to "didn't",
+        "youre" to "you're",
+        "thats" to "that's",
+        "whats" to "what's",
+        "lets" to "let's"
     )
 
     private val bigramFollowUps: Map<String, List<String>> = mapOf(
@@ -83,6 +135,7 @@ object Sl8WordSuggester {
 
     private val defaultStarters = listOf("I", "The", "Hello", "Please")
 
+    private val dictionarySet: Set<String> = coreDictionary.toHashSet()
     private val indexedByFirstChar: Map<Char, List<String>> = coreDictionary.groupBy { it.first() }
 
     /**
@@ -103,39 +156,77 @@ object Sl8WordSuggester {
     }
 
     /**
-     * Generates up to [limit] suggested words for [textBeforeCursor], prioritizing [extraVocabulary]
-     * matches (such as installed app names) alongside English dictionary completions and bigrams.
+     * Returns an automatic spell-check correction when [word] is a clear typo or contraction
+     * omission, or null if the word is already valid or ambiguous.
      */
-    fun suggest(
+    fun autoCorrectWord(word: String): String? {
+        if (word.length < 2 || word.any { it.isDigit() }) return null
+        val lower = word.lowercase(Locale.US)
+        if (dictionarySet.contains(lower)) return null
+
+        val isAllUpper = word.length > 1 && word.all { !it.isLetter() || it.isUpperCase() }
+        val isTitleCase = word.firstOrNull()?.isUpperCase() == true && !isAllUpper
+
+        commonTypos[lower]?.let { direct ->
+            return formatCasing(direct, isAllUpper, isTitleCase)
+        }
+
+        // Only auto-correct words >= 3 chars via single Damerau-Levenshtein transposition/edit
+        if (lower.length < 3) return null
+        val match = findSpellCheckMatches(lower, limit = 1).firstOrNull() ?: return null
+        return formatCasing(match, isAllUpper, isTitleCase)
+    }
+
+    /**
+     * Generates structured suggestions with spell-check correction flags so the keyboard can
+     * visually highlight spelling fixes.
+     */
+    fun suggestRich(
         textBeforeCursor: String,
         extraVocabulary: List<String> = emptyList(),
+        spellCheckEnabled: Boolean = true,
         limit: Int = 3
-    ): List<String> {
+    ): List<Sl8SuggestionItem> {
         val currentWord = extractCurrentWord(textBeforeCursor)
         if (currentWord.isEmpty()) {
             val previousWord = extractPreviousWord(textBeforeCursor).lowercase(Locale.US)
             val followUps = bigramFollowUps[previousWord]
-            if (followUps != null) return followUps.take(limit)
+            if (followUps != null) return followUps.take(limit).map { Sl8SuggestionItem(it) }
             if (extraVocabulary.isNotEmpty()) {
-                return extraVocabulary.distinct().take(limit)
+                return extraVocabulary.distinct().take(limit).map { Sl8SuggestionItem(it) }
             }
-            return defaultStarters.take(limit)
+            return defaultStarters.take(limit).map { Sl8SuggestionItem(it) }
         }
 
         val queryLower = currentWord.lowercase(Locale.US)
         val isAllUpper = currentWord.length > 1 && currentWord.all { !it.isLetter() || it.isUpperCase() }
         val isTitleCase = currentWord.firstOrNull()?.isUpperCase() == true && !isAllUpper
 
-        val ranked = LinkedHashSet<String>(limit + 2)
+        val ranked = ArrayList<Sl8SuggestionItem>(limit + 2)
+        val seen = HashSet<String>(limit + 4)
 
-        // 1. Dynamic context matches first (e.g. installed apps while filtering drawer)
-        if (extraVocabulary.isNotEmpty()) {
+        fun push(word: String, isCorrection: Boolean) {
+            val key = word.lowercase(Locale.US)
+            if (seen.add(key)) {
+                ranked.add(Sl8SuggestionItem(word = word, isSpellCorrection = isCorrection))
+            }
+        }
+
+        // 1. Direct known typo / contraction spell check takes slot 0 when spell check is enabled
+        if (spellCheckEnabled) {
+            commonTypos[queryLower]?.let { fix ->
+                push(formatCasing(fix, isAllUpper, isTitleCase), isCorrection = true)
+            }
+        }
+
+        // 2. Dynamic context matches (e.g., installed apps)
+        if (extraVocabulary.isNotEmpty() && ranked.size < limit) {
             extraVocabulary
                 .asSequence()
                 .filter { it.startsWith(queryLower, ignoreCase = true) }
                 .sortedBy { it.length }
-                .take(limit)
-                .forEach { ranked.add(it) }
+                .take(limit - ranked.size)
+                .forEach { push(it, isCorrection = false) }
 
             if (ranked.size < limit) {
                 extraVocabulary
@@ -143,32 +234,122 @@ object Sl8WordSuggester {
                     .filter { !it.startsWith(queryLower, ignoreCase = true) && it.contains(queryLower, ignoreCase = true) }
                     .sortedBy { it.length }
                     .take(limit - ranked.size)
-                    .forEach { ranked.add(it) }
+                    .forEach { push(it, isCorrection = false) }
             }
         }
 
-        // 2. Pre-indexed dictionary exact & prefix matches (O(1) bucket lookup)
+        // 3. Exact & prefix dictionary matches
         if (ranked.size < limit) {
             val bucket = indexedByFirstChar[queryLower[0]].orEmpty()
             for (word in bucket) {
                 if (word == queryLower || word.startsWith(queryLower)) {
-                    ranked.add(formatCasing(word, isAllUpper, isTitleCase))
+                    push(formatCasing(word, isAllUpper, isTitleCase), isCorrection = false)
                     if (ranked.size >= limit) break
                 }
             }
         }
 
-        // 3. Typo-tolerant 1-edit fallback when query has >= 2 chars and prefix hits are sparse
-        if (queryLower.length >= 2 && ranked.size < limit) {
-            for (word in coreDictionary) {
-                if (kotlin.math.abs(word.length - queryLower.length) <= 1 && isOneEditAway(queryLower, word)) {
-                    ranked.add(formatCasing(word, isAllUpper, isTitleCase))
-                    if (ranked.size >= limit) break
-                }
+        // 4. Damerau-Levenshtein spell check (adjacent swaps, missing/extra/wrong letter)
+        if (spellCheckEnabled && queryLower.length >= 2 && ranked.size < limit) {
+            val corrections = findSpellCheckMatches(queryLower, limit = limit - ranked.size)
+            corrections.forEach { word ->
+                push(formatCasing(word, isAllUpper, isTitleCase), isCorrection = true)
             }
         }
 
         return ranked.take(limit)
+    }
+
+    /**
+     * Plain word list convenience wrapper.
+     */
+    fun suggest(
+        textBeforeCursor: String,
+        extraVocabulary: List<String> = emptyList(),
+        spellCheckEnabled: Boolean = true,
+        limit: Int = 3
+    ): List<String> {
+        return suggestRich(
+            textBeforeCursor = textBeforeCursor,
+            extraVocabulary = extraVocabulary,
+            spellCheckEnabled = spellCheckEnabled,
+            limit = limit
+        ).map { it.word }
+    }
+
+    private fun findSpellCheckMatches(queryLower: String, limit: Int): List<String> {
+        val candidates = ArrayList<Pair<String, Int>>()
+        for (word in coreDictionary) {
+            val lenDiff = kotlin.math.abs(word.length - queryLower.length)
+            if (lenDiff > 1) continue
+            val score = damerauOneEditScore(queryLower, word)
+            if (score <= 2) {
+                // Prefer matching first letter and transposition fixes
+                val firstCharPenalty = if (word.firstOrNull() == queryLower.firstOrNull()) 0 else 1
+                candidates.add(word to (score * 2 + firstCharPenalty))
+            }
+        }
+        return candidates
+            .sortedBy { it.second }
+            .map { it.first }
+            .take(limit)
+    }
+
+    /**
+     * Returns 0 for exact match, 1 for adjacent transposition (e.g. "teh" -> "the"),
+     * 2 for single insertion/deletion/substitution, or Int.MAX_VALUE otherwise.
+     */
+    private fun damerauOneEditScore(a: String, b: String): Int {
+        if (a == b) return 0
+        val lenDiff = kotlin.math.abs(a.length - b.length)
+        if (lenDiff > 1) return Int.MAX_VALUE
+
+        // Check single adjacent transposition first (most common fast-typing typo)
+        if (a.length == b.length) {
+            var diffIdx = -1
+            for (i in a.indices) {
+                if (a[i] != b[i]) {
+                    diffIdx = i
+                    break
+                }
+            }
+            if (diffIdx >= 0 && diffIdx + 1 < a.length &&
+                a[diffIdx] == b[diffIdx + 1] && a[diffIdx + 1] == b[diffIdx]
+            ) {
+                var restEqual = true
+                for (k in diffIdx + 2 until a.length) {
+                    if (a[k] != b[k]) {
+                        restEqual = false
+                        break
+                    }
+                }
+                if (restEqual) return 1
+            }
+        }
+
+        // Standard 1-edit check (insert/delete/substitute)
+        var i = 0
+        var j = 0
+        var edits = 0
+        while (i < a.length && j < b.length) {
+            if (a[i] == b[j]) {
+                i++
+                j++
+            } else {
+                edits++
+                if (edits > 1) return Int.MAX_VALUE
+                when {
+                    a.length > b.length -> i++
+                    b.length > a.length -> j++
+                    else -> {
+                        i++
+                        j++
+                    }
+                }
+            }
+        }
+        if (i < a.length || j < b.length) edits++
+        return if (edits <= 1) 2 else Int.MAX_VALUE
     }
 
     private fun extractPreviousWord(textBeforeCursor: String): String {
@@ -186,35 +367,6 @@ object Sl8WordSuggester {
         }
     }
 
-    private fun isOneEditAway(a: String, b: String): Boolean {
-        if (a == b) return true
-        val lenDiff = kotlin.math.abs(a.length - b.length)
-        if (lenDiff > 1) return false
-
-        var i = 0
-        var j = 0
-        var edits = 0
-        while (i < a.length && j < b.length) {
-            if (a[i] == b[j]) {
-                i++
-                j++
-            } else {
-                edits++
-                if (edits > 1) return false
-                when {
-                    a.length > b.length -> i++
-                    b.length > a.length -> j++
-                    else -> {
-                        i++
-                        j++
-                    }
-                }
-            }
-        }
-        if (i < a.length || j < b.length) edits++
-        return edits <= 1
-    }
-
     private val defaultQwertyCenters: Map<Char, Pair<Float, Float>> = buildMap {
         "qwertyuiop".forEachIndexed { idx, c -> put(c, ((idx + 0.5f) / 10f) to 0.16f) }
         "asdfghjkl".forEachIndexed { idx, c -> put(c, ((idx + 1.0f) / 10f) to 0.50f) }
@@ -222,8 +374,7 @@ object Sl8WordSuggester {
     }
 
     /**
-     * Computes how many characters precede the cursor for word-by-word backspace deletion
-     * (skips trailing whitespace then deletes the contiguous word/symbol run).
+     * Computes how many characters precede the cursor for word-by-word backspace deletion.
      */
     fun computeWordDeleteCount(textBeforeCursor: String): Int {
         if (textBeforeCursor.isEmpty()) return 0
@@ -238,7 +389,7 @@ object Sl8WordSuggester {
     }
 
     /**
-     * Decodes a continuous QWERTY swipe gesture using visited keys and normalized path coordinates
+     * Decodes a continuous swipe gesture using visited keys and normalized path coordinates
      * against [extraVocabulary] and [coreDictionary], returning up to [limit] ranked matches.
      */
     fun decodeSwipePath(
@@ -288,7 +439,6 @@ object Sl8WordSuggester {
             val endDist = dist(lastCenter, endPoint)
             if (startDist > 0.28f || endDist > 0.28f) continue
 
-            // Monotonic path alignment along the sampled swipe trajectory
             var pathCursor = 0
             var totalPenalty = startDist * 1.4f + endDist * 1.4f
             if (word.first() != startChar) totalPenalty += 0.14f
@@ -311,7 +461,6 @@ object Sl8WordSuggester {
                     pathCursor = bestIdx
                 }
             } else {
-                // Sequence fallback when no dense points are passed (e.g. fast synthetic gesture)
                 var vIdx = 0
                 for (ch in word) {
                     var found = false
@@ -326,7 +475,6 @@ object Sl8WordSuggester {
                 }
             }
 
-            // Penalize large word-length mismatch relative to collapsed key turns
             totalPenalty += kotlin.math.abs(word.length - collapsed.size) * 0.03f
             if (extraVocabulary.any { it.equals(word, ignoreCase = true) }) {
                 totalPenalty -= 0.08f

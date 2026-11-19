@@ -1,11 +1,17 @@
 package com.example.ui.components
 
 import android.content.res.Configuration
+import android.view.KeyEvent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,13 +27,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AcUnit
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.NightsStay
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.SkipNext
+import androidx.compose.material.icons.outlined.SkipPrevious
 import androidx.compose.material.icons.outlined.Thunderstorm
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.outlined.WbSunny
@@ -35,6 +46,7 @@ import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,11 +58,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -72,14 +85,18 @@ import com.example.model.ClockToneMode
 import com.example.model.DeviceTelemetry
 import com.example.model.LauncherPreferences
 import com.example.ui.theme.BrushedSilver
+import com.example.ui.theme.CyberWhite
 import com.example.ui.theme.CyanBright
+import com.example.ui.theme.CyanSubtle
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.Exo2Family
 import com.example.ui.theme.GunmetalSilver
 import com.example.ui.theme.HairlineSilver
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.JuraClockFamily
+import com.example.ui.theme.ObsidianElevated
 import com.example.ui.theme.ObsidianSurface
+import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.SpaceGroteskFamily
 import com.example.ui.theme.TitaniumSilver
 import kotlinx.coroutines.delay
@@ -103,9 +120,11 @@ fun HudHeader(
     preferences: LauncherPreferences = LauncherPreferences(),
     isWeatherLoading: Boolean = false,
     onWeatherClick: () -> Unit = {},
+    onMediaKey: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var currentTimeMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+    var isIslandExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -145,159 +164,30 @@ fun HudHeader(
     }
     val (digitColor, colonColor) = when (preferences.clockToneMode) {
         ClockToneMode.SILVER -> BrushedSilver to ElectricCyan
-        ClockToneMode.CYAN -> ElectricCyan to BrushedSilver
-        ClockToneMode.PURE -> Color.White to TitaniumSilver
+        ClockToneMode.CYAN -> ElectricCyan to CyberWhite
+        ClockToneMode.PURE -> CyberWhite to TitaniumSilver
     }
-
-    val infiniteTransition = rememberInfiniteTransition(label = "hud_pulse")
-    val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "hud_led_alpha"
-    )
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(
-                horizontal = 20.dp,
-                vertical = if (isLandscape) 6.dp else 12.dp
+                horizontal = 16.dp,
+                vertical = if (isLandscape) 4.dp else 8.dp
             )
     ) {
-        // Top HUD Status Strip (Clean status telemetry — hold anywhere on home for Settings)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // SL8 Brand Identity Pill
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(ObsidianSurface.copy(alpha = 0.85f))
-                    .border(0.75.dp, HairlineSilver, RoundedCornerShape(50))
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(ElectricCyan.copy(alpha = pulseAlpha))
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.hud_brand_tag),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = BrushedSilver
-                )
-            }
+        // Always-Displayed Top Cyber Status Bar
+        // Left -> Right: [Carrier Name] [Cell Signal] [Wi-Fi Signal] [Battery Gauge] ... [Far Right: Now Playing Dynamic Island]
+        CyberStatusBar(
+            telemetry = telemetry,
+            isIslandExpanded = isIslandExpanded,
+            onToggleIsland = { isIslandExpanded = !isIslandExpanded },
+            onMediaKey = onMediaKey
+        )
 
-            // Live Telemetry (Cellular + Wi-Fi + Battery)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                // Combined Wi-Fi & Cellular Signal Telemetry Capsule
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(ObsidianSurface.copy(alpha = 0.8f))
-                        .border(0.75.dp, HairlineSilver, RoundedCornerShape(50))
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                        .testTag("network_telemetry_pill"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    // Cellular Signal Bars Indicator
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.testTag("cellular_signal_indicator")
-                    ) {
-                        CellularSignalBars(
-                            signalLevel = telemetry.cellularSignalLevel,
-                            isActive = telemetry.isSimReady || telemetry.isCellularConnected
-                        )
-                        Text(
-                            text = if (telemetry.isSimReady || telemetry.isCellularConnected) "CELL" else "NO SIM",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (telemetry.isCellularConnected) {
-                                ElectricCyan
-                            } else if (telemetry.isSimReady) {
-                                BrushedSilver
-                            } else {
-                                TitaniumSilver.copy(alpha = 0.7f)
-                            }
-                        )
-                    }
+        Spacer(modifier = Modifier.height(if (isLandscape) 8.dp else 16.dp))
 
-                    // Hairline Divider between Cellular and Wi-Fi
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(10.dp)
-                            .background(GunmetalSilver)
-                    )
-
-                    // Wi-Fi Indicator
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.testTag("wifi_signal_indicator")
-                    ) {
-                        Icon(
-                            imageVector = if (telemetry.isWifiConnected) Icons.Outlined.Wifi else Icons.Outlined.WifiOff,
-                            contentDescription = null,
-                            tint = if (telemetry.isWifiConnected) ElectricCyan else TitaniumSilver.copy(alpha = 0.7f),
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = telemetry.wifiLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (telemetry.isWifiConnected) BrushedSilver else TitaniumSilver.copy(alpha = 0.7f)
-                        )
-                    }
-                }
-
-                // Battery Telemetry Capsule
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(ObsidianSurface.copy(alpha = 0.8f))
-                        .border(
-                            0.75.dp,
-                            if (telemetry.isCharging) ElectricCyan.copy(alpha = 0.55f) else HairlineSilver,
-                            RoundedCornerShape(50)
-                        )
-                        .padding(horizontal = 9.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (telemetry.isCharging) {
-                        Icon(
-                            imageVector = Icons.Outlined.Bolt,
-                            contentDescription = null,
-                            tint = ElectricCyan,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(2.dp))
-                    }
-                    Text(
-                        text = "${telemetry.batteryPercent}%",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (telemetry.isCharging) CyanBright else BrushedSilver
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(if (isLandscape) 8.dp else 18.dp))
-
-        // Customizable Sleek Digital Clock & Optional Weather Widget + Date + Seconds Sweep Bar
+        // Customizable Sleek Digital Clock & Weather Indicator + Date + Seconds Sweep Bar
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -326,7 +216,7 @@ fun HudHeader(
                 )
 
                 if (amPmStr.isNotEmpty()) {
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = amPmStr,
                         style = MaterialTheme.typography.labelMedium,
@@ -341,7 +231,7 @@ fun HudHeader(
             if (preferences.weatherEnabled || preferences.clockShowDate) {
                 Column(
                     horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.padding(start = 8.dp)
                 ) {
                     if (preferences.weatherEnabled) {
@@ -362,7 +252,7 @@ fun HudHeader(
                             style = MaterialTheme.typography.labelMedium,
                             color = TitaniumSilver,
                             modifier = Modifier
-                                .padding(bottom = if (preferences.weatherEnabled) 4.dp else 10.dp)
+                                .padding(bottom = if (preferences.weatherEnabled) 2.dp else 8.dp)
                                 .testTag("hud_clock_date")
                         )
                     }
@@ -373,13 +263,12 @@ fun HudHeader(
         if (preferences.clockShowSecondsBar) {
             Spacer(modifier = Modifier.height(if (isLandscape) 6.dp else 10.dp))
 
-            // Seconds Telemetry Progress Hairline
+            // Sharp Cyber Seconds Progress Hairline
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(2.dp)
-                    .clip(RoundedCornerShape(1.dp))
-                    .background(GunmetalSilver.copy(alpha = 0.45f))
+                    .background(GunmetalSilver.copy(alpha = 0.55f))
                     .testTag("hud_seconds_bar")
             ) {
                 Box(
@@ -389,7 +278,7 @@ fun HudHeader(
                         .background(
                             brush = Brush.horizontalGradient(
                                 colors = listOf(
-                                    TitaniumSilver.copy(alpha = 0.4f),
+                                    TitaniumSilver.copy(alpha = 0.45f),
                                     colonColor
                                 )
                             )
@@ -397,6 +286,378 @@ fun HudHeader(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun CyberStatusBar(
+    telemetry: DeviceTelemetry,
+    isIslandExpanded: Boolean,
+    onToggleIsland: () -> Unit,
+    onMediaKey: (Int) -> Unit
+) {
+    val carrierLabel = telemetry.carrierName
+        .trim()
+        .ifBlank { stringResource(R.string.hud_carrier_fallback) }
+        .uppercase(Locale.getDefault())
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("cyber_status_bar"),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(ObsidianVoid.copy(alpha = 0.88f))
+                .border(0.75.dp, HairlineSilver, RectangleShape)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Left telemetry cluster: Carrier -> Cell Signal -> Wi-Fi Signal -> Battery Gauge
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // 1. Cellular Carrier Name (Far Left)
+                Text(
+                    text = carrierLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 10.sp,
+                        letterSpacing = 0.8.sp
+                    ),
+                    color = if (telemetry.isSimReady || telemetry.isCellularConnected) {
+                        CyberWhite
+                    } else {
+                        TitaniumSilver
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .widthIn(max = 88.dp)
+                        .testTag("status_carrier_name")
+                )
+
+                // 2. Cellular Signal Bars Indicator
+                Box(
+                    modifier = Modifier.testTag("cellular_signal_indicator"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CellularSignalBars(
+                        signalLevel = telemetry.cellularSignalLevel,
+                        isActive = telemetry.isSimReady || telemetry.isCellularConnected
+                    )
+                }
+
+                // 3. Wi-Fi Signal Indicator
+                Box(
+                    modifier = Modifier.testTag("wifi_signal_indicator"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (telemetry.isWifiConnected) Icons.Outlined.Wifi else Icons.Outlined.WifiOff,
+                        contentDescription = telemetry.wifiLabel,
+                        tint = if (telemetry.isWifiConnected) ElectricCyan else TitaniumSilver.copy(alpha = 0.65f),
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+
+                // Subtle vertical cyber divider
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(10.dp)
+                        .background(GunmetalSilver)
+                )
+
+                // 4. Minimalistic Battery Indicator (Sharp gauge + percentage)
+                MinimalBatteryIndicator(
+                    percent = telemetry.batteryPercent,
+                    isCharging = telemetry.isCharging,
+                    modifier = Modifier.testTag("status_battery_indicator")
+                )
+            }
+
+            Spacer(modifier = Modifier.width(6.dp))
+
+            // 5. Far Right: Now Playing Dynamic Island Pill
+            NowPlayingDynamicIsland(
+                isAudioPlaying = telemetry.isAudioPlaying,
+                streamLabel = telemetry.audioStreamLabel,
+                expanded = isIslandExpanded,
+                onClick = onToggleIsland
+            )
+        }
+
+        // Expandable Dynamic Island Cyber Media Transport Tray
+        AnimatedVisibility(
+            visible = isIslandExpanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ObsidianSurface.copy(alpha = 0.94f))
+                    .border(1.dp, ElectricCyan.copy(alpha = 0.65f), RectangleShape)
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .testTag("now_playing_expanded_tray"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.GraphicEq,
+                        contentDescription = null,
+                        tint = if (telemetry.isAudioPlaying) ElectricCyan else TitaniumSilver,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Column {
+                        Text(
+                            text = if (telemetry.isAudioPlaying) {
+                                stringResource(R.string.hud_now_playing_active)
+                            } else {
+                                stringResource(R.string.hud_now_playing_idle)
+                            },
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = JetBrainsMonoFamily,
+                                letterSpacing = 1.sp
+                            ),
+                            color = if (telemetry.isAudioPlaying) ElectricCyan else CyberWhite,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = telemetry.audioStreamLabel.uppercase(Locale.getDefault()),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                            color = TitaniumSilver,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    IconButton(
+                        onClick = { onMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("media_prev_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.SkipPrevious,
+                            contentDescription = stringResource(R.string.cd_media_prev),
+                            tint = CyberWhite,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = { onMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("media_play_pause_button")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .background(CyanSubtle, RectangleShape)
+                                .border(0.9.dp, ElectricCyan, RectangleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (telemetry.isAudioPlaying) {
+                                    Icons.Outlined.Pause
+                                } else {
+                                    Icons.Outlined.PlayArrow
+                                },
+                                contentDescription = stringResource(R.string.cd_media_play_pause),
+                                tint = ElectricCyan,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = { onMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT) },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("media_next_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.SkipNext,
+                            contentDescription = stringResource(R.string.cd_media_next),
+                            tint = CyberWhite,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NowPlayingDynamicIsland(
+    isAudioPlaying: Boolean,
+    streamLabel: String,
+    expanded: Boolean,
+    onClick: () -> Unit
+) {
+    val islandDesc = stringResource(R.string.cd_now_playing_island)
+    val islandShape = RoundedCornerShape(14.dp)
+    val transition = rememberInfiniteTransition(label = "island_eq")
+    val eq1 by transition.animateFloat(
+        initialValue = 0.30f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(tween(420), RepeatMode.Reverse),
+        label = "eq1"
+    )
+    val eq2 by transition.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 0.25f,
+        animationSpec = infiniteRepeatable(tween(340), RepeatMode.Reverse),
+        label = "eq2"
+    )
+    val eq3 by transition.animateFloat(
+        initialValue = 0.40f,
+        targetValue = 0.95f,
+        animationSpec = infiniteRepeatable(tween(500), RepeatMode.Reverse),
+        label = "eq3"
+    )
+
+    val labelText = when {
+        isAudioPlaying -> streamLabel.uppercase(Locale.getDefault())
+        else -> "MEDIA"
+    }
+
+    Row(
+        modifier = Modifier
+            .defaultMinSize(minHeight = 28.dp)
+            .clip(islandShape)
+            .background(if (expanded || isAudioPlaying) Color(0xFF000000) else ObsidianElevated)
+            .border(
+                width = if (expanded || isAudioPlaying) 1.dp else 0.75.dp,
+                color = if (expanded || isAudioPlaying) ElectricCyan else GunmetalSilver,
+                shape = islandShape
+            )
+            .semantics { contentDescription = islandDesc }
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 9.dp, vertical = 4.dp)
+            .testTag("now_playing_island"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        // Equalizer bars (animated when active, compact resting waveform when idle)
+        Canvas(modifier = Modifier.size(width = 12.dp, height = 10.dp)) {
+            val fractions = if (isAudioPlaying) {
+                floatArrayOf(eq1, eq2, eq3)
+            } else {
+                floatArrayOf(0.35f, 0.55f, 0.35f)
+            }
+            val barW = 2.dp.toPx()
+            val gap = (size.width - barW * 3f) / 2f
+            val color = if (isAudioPlaying) ElectricCyan else TitaniumSilver
+            for (i in 0 until 3) {
+                val h = (size.height * fractions[i]).coerceAtLeast(2f)
+                drawRect(
+                    color = color,
+                    topLeft = Offset(i * (barW + gap), (size.height - h) / 2f),
+                    size = Size(barW, h)
+                )
+            }
+        }
+
+        Text(
+            text = labelText,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = JetBrainsMonoFamily,
+                fontSize = 9.sp,
+                letterSpacing = 0.6.sp
+            ),
+            color = if (isAudioPlaying) CyanBright else BrushedSilver,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 64.dp)
+        )
+    }
+}
+
+@Composable
+private fun MinimalBatteryIndicator(
+    percent: Int,
+    isCharging: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val clamped = percent.coerceIn(0, 100)
+    val fillColor = when {
+        isCharging -> ElectricCyan
+        clamped <= 20 -> CyberWhite
+        else -> BrushedSilver
+    }
+
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Canvas(modifier = Modifier.size(width = 18.dp, height = 9.dp)) {
+            val capW = 2.dp.toPx()
+            val bodyW = size.width - capW - 1.dp.toPx()
+            val strokePx = 1.dp.toPx()
+
+            // Outer sharp rectangular cell frame
+            drawRect(
+                color = if (isCharging) ElectricCyan else TitaniumSilver,
+                topLeft = Offset(strokePx / 2f, strokePx / 2f),
+                size = Size(bodyW - strokePx, size.height - strokePx),
+                style = Stroke(width = strokePx)
+            )
+            // Positive terminal nub
+            drawRect(
+                color = if (isCharging) ElectricCyan else TitaniumSilver,
+                topLeft = Offset(bodyW + 1.dp.toPx(), size.height * 0.28f),
+                size = Size(capW, size.height * 0.44f)
+            )
+            // Charge fill bar
+            val innerPad = 2.dp.toPx()
+            val fillMaxW = (bodyW - innerPad * 2f).coerceAtLeast(0f)
+            val fillW = fillMaxW * (clamped / 100f)
+            if (fillW > 0.5f) {
+                drawRect(
+                    color = fillColor,
+                    topLeft = Offset(innerPad, innerPad),
+                    size = Size(fillW, size.height - innerPad * 2f)
+                )
+            }
+        }
+
+        if (isCharging) {
+            Icon(
+                imageVector = Icons.Outlined.Bolt,
+                contentDescription = null,
+                tint = ElectricCyan,
+                modifier = Modifier.size(11.dp)
+            )
+        }
+
+        Text(
+            text = "$clamped%",
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = JetBrainsMonoFamily,
+                fontSize = 9.5.sp
+            ),
+            color = if (isCharging) CyanBright else BrushedSilver,
+            maxLines = 1
+        )
     }
 }
 
@@ -411,28 +672,26 @@ private fun CellularSignalBars(
         else -> signalLevel.coerceIn(0, 4)
     }
 
-    Canvas(modifier = modifier.size(width = 16.dp, height = 12.dp)) {
+    Canvas(modifier = modifier.size(width = 16.dp, height = 11.dp)) {
         val barCount = 4
         val spacing = 1.8.dp.toPx()
         val barWidth = (size.width - spacing * (barCount - 1)) / barCount
-        val corner = CornerRadius(barWidth / 2f, barWidth / 2f)
 
         for (i in 0 until barCount) {
-            val heightFraction = 0.35f + (i * 0.21f)
+            val heightFraction = 0.30f + (i * 0.23f)
             val barHeight = size.height * heightFraction
             val left = i * (barWidth + spacing)
             val top = size.height - barHeight
             val lit = isActive && i < activeBars
 
-            drawRoundRect(
+            drawRect(
                 color = when {
                     lit -> ElectricCyan
                     isActive -> GunmetalSilver
                     else -> GunmetalSilver.copy(alpha = 0.45f)
                 },
                 topLeft = Offset(left, top),
-                size = Size(barWidth, barHeight),
-                cornerRadius = corner
+                size = Size(barWidth, barHeight)
             )
         }
     }
@@ -475,9 +734,8 @@ private fun HudWeatherChip(
     ) {
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(ObsidianSurface.copy(alpha = 0.84f))
-                .border(0.75.dp, ElectricCyan.copy(alpha = 0.50f), RoundedCornerShape(12.dp))
+                .background(ObsidianSurface.copy(alpha = 0.86f), RectangleShape)
+                .border(0.85.dp, ElectricCyan.copy(alpha = 0.60f), RectangleShape)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp)
@@ -500,8 +758,8 @@ private fun HudWeatherChip(
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = tempLabel,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = BrushedSilver,
+                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMonoFamily),
+                    color = CyberWhite,
                     maxLines = 1
                 )
                 Text(

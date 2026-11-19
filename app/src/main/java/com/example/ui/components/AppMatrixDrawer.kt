@@ -35,13 +35,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,8 +51,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -66,7 +65,7 @@ import com.example.model.IconRenderMode
 import com.example.model.IconToneMode
 import com.example.model.InstalledApp
 import com.example.model.LauncherPreferences
-import com.example.ui.theme.BrushedSilver
+import com.example.ui.theme.CyberWhite
 import com.example.ui.theme.CyanSubtle
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.GunmetalSilver
@@ -107,6 +106,7 @@ fun AppMatrixDrawer(
     onVoiceClick: (() -> Unit)? = null,
     isVoiceListening: Boolean = false,
     onReplaceSearchWord: (String) -> Unit = {},
+    onOpenKeyboardSettings: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     BackHandler(enabled = isOpen) {
@@ -140,9 +140,9 @@ fun AppMatrixDrawer(
                 .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            ObsidianVoid.copy(alpha = 0.80f),
-                            ObsidianSurface.copy(alpha = 0.86f),
-                            ObsidianVoid.copy(alpha = 0.90f)
+                            ObsidianVoid.copy(alpha = 0.84f),
+                            ObsidianSurface.copy(alpha = 0.88f),
+                            ObsidianVoid.copy(alpha = 0.92f)
                         )
                     )
                 )
@@ -161,9 +161,9 @@ fun AppMatrixDrawer(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp)
+                        .padding(horizontal = 16.dp)
                 ) {
-                    // Swipe-down drag handle
+                    // Sharp drag handle to dismiss All Apps drawer
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -174,42 +174,40 @@ fun AppMatrixDrawer(
                             }
                             .padding(
                                 top = if (isLandscape) 4.dp else 10.dp,
-                                bottom = if (isLandscape) 4.dp else 12.dp
+                                bottom = if (isLandscape) 4.dp else 10.dp
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Box(
                             modifier = Modifier
-                                .width(44.dp)
-                                .height(4.dp)
-                                .clip(CircleShape)
-                                .background(GunmetalSilver)
+                                .width(46.dp)
+                                .height(3.dp)
+                                .background(GunmetalSilver, RectangleShape)
                         )
                     }
 
-                    // Search Bar + Relocated Keyboard Toggle Button + Close Drawer Button
+                    // Sharp Cyber Search Bar + Keyboard Toggle + Independent Keyboard Settings + Close
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Row(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(if (isLandscape) 42.dp else 48.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(ObsidianElevated)
+                                .background(ObsidianElevated, RectangleShape)
                                 .border(
                                     width = if (isKeyboardOpen || searchQuery.isNotEmpty()) 1.dp else 0.85.dp,
                                     color = if (isKeyboardOpen || searchQuery.isNotEmpty()) {
-                                        ElectricCyan.copy(alpha = 0.78f)
+                                        ElectricCyan.copy(alpha = 0.82f)
                                     } else {
                                         HairlineSilver
                                     },
-                                    shape = RoundedCornerShape(16.dp)
+                                    shape = RectangleShape
                                 )
                                 .clickable { onShowKeyboard() }
-                                .padding(start = 14.dp, end = 6.dp)
+                                .padding(start = 12.dp, end = 6.dp)
                                 .testTag("drawer_search_input"),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -219,7 +217,7 @@ fun AppMatrixDrawer(
                                 tint = ElectricCyan,
                                 modifier = Modifier.size(18.dp)
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Row(
                                 modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically
@@ -249,7 +247,7 @@ fun AppMatrixDrawer(
                                         Text(
                                             text = beforeCursor,
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = BrushedSilver,
+                                            color = CyberWhite,
                                             maxLines = 1,
                                             softWrap = false
                                         )
@@ -267,7 +265,7 @@ fun AppMatrixDrawer(
                                         Text(
                                             text = afterCursor,
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = BrushedSilver,
+                                            color = CyberWhite,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -291,7 +289,7 @@ fun AppMatrixDrawer(
                             }
                         }
 
-                        // Dedicated Keyboard Icon Button relocated inside the All Apps Drawer
+                        // Built-In Keyboard Toggle Button
                         IconButton(
                             onClick = onToggleKeyboard,
                             modifier = Modifier
@@ -301,24 +299,49 @@ fun AppMatrixDrawer(
                             Box(
                                 modifier = Modifier
                                     .size(40.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (isKeyboardOpen) CyanSubtle else ObsidianElevated)
+                                    .background(if (isKeyboardOpen) CyanSubtle else ObsidianElevated, RectangleShape)
                                     .border(
                                         width = if (isKeyboardOpen) 1.dp else 0.75.dp,
                                         color = if (isKeyboardOpen) ElectricCyan else HairlineSilver,
-                                        shape = RoundedCornerShape(14.dp)
+                                        shape = RectangleShape
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Keyboard,
                                     contentDescription = stringResource(R.string.cd_keyboard_toggle),
-                                    tint = if (isKeyboardOpen) ElectricCyan else BrushedSilver,
+                                    tint = if (isKeyboardOpen) ElectricCyan else CyberWhite,
                                     modifier = Modifier.size(19.dp)
                                 )
                             }
                         }
 
+                        // Independent Keyboard Settings Shortcut
+                        if (onOpenKeyboardSettings != null) {
+                            IconButton(
+                                onClick = onOpenKeyboardSettings,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("drawer_keyboard_settings_button")
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .background(ObsidianElevated, RectangleShape)
+                                        .border(0.75.dp, HairlineSilver, RectangleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Tune,
+                                        contentDescription = stringResource(R.string.cd_keyboard_settings_button),
+                                        tint = ElectricCyan,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Close All Apps Drawer
                         IconButton(
                             onClick = onClose,
                             modifier = Modifier
@@ -328,15 +351,14 @@ fun AppMatrixDrawer(
                             Box(
                                 modifier = Modifier
                                     .size(40.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(ObsidianElevated)
-                                    .border(0.75.dp, HairlineSilver, RoundedCornerShape(14.dp)),
+                                    .background(ObsidianElevated, RectangleShape)
+                                    .border(0.75.dp, HairlineSilver, RectangleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.KeyboardArrowDown,
                                     contentDescription = stringResource(R.string.cd_close_drawer),
-                                    tint = BrushedSilver
+                                    tint = CyberWhite
                                 )
                             }
                         }
@@ -353,14 +375,14 @@ fun AppMatrixDrawer(
                                 Icon(
                                     imageVector = Icons.Outlined.Widgets,
                                     contentDescription = null,
-                                    tint = TitaniumSilver.copy(alpha = 0.5f),
+                                    tint = TitaniumSilver.copy(alpha = 0.55f),
                                     modifier = Modifier.size(40.dp)
                                 )
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Text(
                                     text = stringResource(R.string.drawer_empty_title),
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = BrushedSilver
+                                    color = CyberWhite
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
@@ -371,7 +393,6 @@ fun AppMatrixDrawer(
                             }
                         }
                     } else {
-                        // Pure zero-text single-color app matrix grid
                         LazyVerticalGrid(
                             columns = GridCells.Fixed(gridColumns),
                             contentPadding = PaddingValues(top = 6.dp, bottom = 18.dp),
@@ -407,18 +428,24 @@ fun AppMatrixDrawer(
                 val textBeforeCursor = remember(searchQuery, searchCursorIndex) {
                     searchQuery.substring(0, searchCursorIndex.coerceIn(0, searchQuery.length))
                 }
-                val drawerSuggestions = remember(textBeforeCursor, appLabels, preferences.keyboardSuggestionsEnabled) {
+                val drawerRichSuggestions = remember(
+                    textBeforeCursor,
+                    appLabels,
+                    preferences.keyboardSuggestionsEnabled,
+                    preferences.keyboardSpellCheckEnabled
+                ) {
                     if (preferences.keyboardSuggestionsEnabled) {
-                        Sl8WordSuggester.suggest(
+                        Sl8WordSuggester.suggestRich(
                             textBeforeCursor = textBeforeCursor,
-                            extraVocabulary = appLabels
+                            extraVocabulary = appLabels,
+                            spellCheckEnabled = preferences.keyboardSpellCheckEnabled
                         )
                     } else {
                         emptyList()
                     }
                 }
 
-                // Built-in SL8 Futuristic Keyboard
+                // Floating Transparent Glass Cyber Keyboard
                 AnimatedVisibility(
                     visible = isKeyboardOpen,
                     enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
@@ -435,6 +462,7 @@ fun AppMatrixDrawer(
                             onAppendChar(spacer + topWord)
                         },
                         onVoiceClick = onVoiceClick,
+                        onOpenKeyboardSettings = onOpenKeyboardSettings,
                         isVoiceListening = isVoiceListening,
                         extraVocabulary = appLabels,
                         onClear = onClearSearch,
@@ -452,7 +480,7 @@ fun AppMatrixDrawer(
                         fontStyle = preferences.keyboardFontStyle,
                         showNumberRow = preferences.keyboardShowNumberRow,
                         suggestionsEnabled = preferences.keyboardSuggestionsEnabled,
-                        suggestions = drawerSuggestions,
+                        richSuggestions = drawerRichSuggestions,
                         onSuggestionSelected = onReplaceSearchWord,
                         soundProfile = preferences.keyboardSoundProfile,
                         keyShape = preferences.keyboardKeyShape,

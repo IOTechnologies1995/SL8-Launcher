@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material3.Icon
@@ -24,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -51,40 +51,38 @@ fun CyberDock(
     onOpenDrawer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val dockShape = RoundedCornerShape(28.dp)
-
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Box(
             modifier = Modifier
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
-                .clip(dockShape)
+                .clip(RectangleShape)
                 .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            ObsidianElevated.copy(alpha = 0.88f),
+                            ObsidianElevated.copy(alpha = 0.86f),
                             ObsidianGlass
                         )
                     )
                 )
                 .border(
-                    width = 0.85.dp,
+                    width = 0.9.dp,
                     brush = Brush.horizontalGradient(
                         colors = listOf(
                             HairlineSilver,
-                            ElectricCyan.copy(alpha = 0.55f),
+                            ElectricCyan.copy(alpha = 0.65f),
                             HairlineSilver
                         )
                     ),
-                    shape = dockShape
+                    shape = RectangleShape
                 )
-                .padding(horizontal = 10.dp, vertical = 8.dp)
+                .padding(horizontal = 8.dp, vertical = 6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -107,12 +105,11 @@ fun CyberDock(
                     )
                 }
 
-                // Futuristic Matrix Drawer Trigger Button (Zero text, glowing cyan rim)
-                val drawerButtonShape = RoundedCornerShape(18.dp)
+                // Sharp Rectangular All Apps Matrix Trigger
                 val interactionSource = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
-                        .size(68.dp)
+                        .size(66.dp)
                         .minimumInteractiveComponentSize()
                         .testTag("open_drawer_button"),
                     contentAlignment = Alignment.Center
@@ -120,12 +117,12 @@ fun CyberDock(
                     Box(
                         modifier = Modifier
                             .size(52.dp)
-                            .clip(drawerButtonShape)
+                            .clip(RectangleShape)
                             .background(CyanSubtle)
                             .border(
                                 width = 1.dp,
-                                color = ElectricCyan.copy(alpha = 0.65f),
-                                shape = drawerButtonShape
+                                color = ElectricCyan.copy(alpha = 0.75f),
+                                shape = RectangleShape
                             )
                             .clickable(
                                 interactionSource = interactionSource,

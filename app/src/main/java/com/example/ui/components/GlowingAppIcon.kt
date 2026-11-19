@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.Calculate
@@ -45,11 +44,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -70,7 +71,7 @@ import com.example.model.IconOverrideType
 import com.example.model.IconRenderMode
 import com.example.model.IconToneMode
 import com.example.model.InstalledApp
-import com.example.ui.theme.BrushedSilver
+import com.example.ui.theme.CyberWhite
 import com.example.ui.theme.CyanBright
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.HairlineSilver
@@ -90,65 +91,76 @@ fun GlowingAppIcon(
     iconOverride: AppIconOverride? = null,
     tileSize: Dp = 62.dp,
     glyphSize: Dp = 28.dp,
+    isDropTarget: Boolean = false,
+    isBeingDragged: Boolean = false,
+    enableCombinedClick: Boolean = true,
     testTag: String = "app_icon_${app.packageName}"
 ) {
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val launchDesc = stringResource(R.string.cd_app_icon, app.label)
 
+    val activeHighlight = isGlowing || isDropTarget
+
     val glowProgress by animateFloatAsState(
-        targetValue = if (isGlowing) 1f else 0f,
+        targetValue = if (activeHighlight) 1f else 0f,
         animationSpec = tween(
-            durationMillis = if (isGlowing) 150 else 240,
+            durationMillis = if (activeHighlight) 140 else 220,
             easing = FastOutSlowInEasing
         ),
         label = "sl8_glow_progress"
     )
 
     val restingGlyphColor = when (iconTone) {
-        IconToneMode.SILVER -> BrushedSilver
+        IconToneMode.SILVER -> CyberWhite
         IconToneMode.CYAN -> ElectricCyan
     }
 
     val activeGlyphColor by animateColorAsState(
-        targetValue = if (isGlowing) CyanBright else restingGlyphColor,
-        animationSpec = tween(durationMillis = 140),
+        targetValue = if (activeHighlight) CyanBright else restingGlyphColor,
+        animationSpec = tween(durationMillis = 120),
         label = "sl8_glyph_tint"
     )
 
     val borderColor by animateColorAsState(
-        targetValue = if (isGlowing) ElectricCyan else HairlineSilver,
-        animationSpec = tween(durationMillis = 140),
+        targetValue = when {
+            isDropTarget -> CyanBright
+            isGlowing -> ElectricCyan
+            else -> HairlineSilver
+        },
+        animationSpec = tween(durationMillis = 120),
         label = "sl8_border_color"
     )
 
     val containerColor by animateColorAsState(
-        targetValue = if (isGlowing) {
-            ElectricCyan.copy(alpha = 0.16f)
-        } else {
-            ObsidianSurface.copy(alpha = 0.78f)
+        targetValue = when {
+            isDropTarget -> ElectricCyan.copy(alpha = 0.24f)
+            isGlowing -> ElectricCyan.copy(alpha = 0.16f)
+            else -> ObsidianSurface.copy(alpha = 0.80f)
         },
-        animationSpec = tween(durationMillis = 140),
+        animationSpec = tween(durationMillis = 120),
         label = "sl8_container_color"
     )
 
-    val tileShape = RoundedCornerShape(18.dp)
-
     Box(
-        modifier = modifier.size(tileSize + 16.dp),
+        modifier = modifier
+            .size(tileSize + 14.dp)
+            .graphicsLayer {
+                alpha = if (isBeingDragged) 0.28f else 1f
+            },
         contentAlignment = Alignment.Center
     ) {
-        // Multi-layered electric cyan radial aura & shockwave ring rendered behind the tile
+        // Multi-layered electric cyan rectangular aura & shockwave frame rendered behind the sharp tile
         if (glowProgress > 0.01f) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val center = Offset(size.width / 2f, size.height / 2f)
-                val maxRadius = size.minDimension * 0.72f
+                val maxRadius = size.minDimension * 0.70f
 
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            ElectricCyan.copy(alpha = 0.62f * glowProgress),
-                            ElectricCyan.copy(alpha = 0.24f * glowProgress),
+                            ElectricCyan.copy(alpha = 0.56f * glowProgress),
+                            ElectricCyan.copy(alpha = 0.20f * glowProgress),
                             Color.Transparent
                         ),
                         center = center,
@@ -158,63 +170,87 @@ fun GlowingAppIcon(
                     center = center
                 )
 
-                val ringInset = (1f - glowProgress) * 6.dp.toPx()
-                val corner = (20.dp.toPx()).coerceAtLeast(8f)
-                drawRoundRect(
-                    color = CyanBright.copy(alpha = 0.75f * glowProgress),
+                val ringInset = (1f - glowProgress) * 5.dp.toPx()
+                drawRect(
+                    color = CyanBright.copy(alpha = 0.85f * glowProgress),
                     topLeft = Offset(ringInset, ringInset),
-                    size = androidx.compose.ui.geometry.Size(
+                    size = Size(
                         width = size.width - ringInset * 2f,
                         height = size.height - ringInset * 2f
                     ),
-                    cornerRadius = CornerRadius(corner, corner),
-                    style = Stroke(width = (2.2f * glowProgress).dp.toPx())
+                    style = Stroke(width = (1.8f * glowProgress).dp.toPx())
                 )
             }
         }
 
-        // Minimalistic single-color zero-text tile
+        val clickModifier = if (enableCombinedClick) {
+            Modifier.combinedClickable(
+                interactionSource = interactionSource,
+                indication = ripple(
+                    bounded = true,
+                    color = ElectricCyan
+                ),
+                role = Role.Button,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onTap()
+                },
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongPress()
+                }
+            )
+        } else {
+            Modifier
+        }
+
+        // Sharp Rectangular Cyber App Tile (Zero rounded corners, crisp corner ticks)
         Box(
             modifier = Modifier
                 .size(tileSize)
                 .minimumInteractiveComponentSize()
                 .graphicsLayer {
-                    val scale = 1f + (0.12f * glowProgress)
+                    val scale = 1f + (if (isDropTarget) 0.08f else 0.10f * glowProgress)
                     scaleX = scale
                     scaleY = scale
                 }
-                .clip(tileShape)
+                .clip(RectangleShape)
                 .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            ObsidianElevated.copy(alpha = if (isGlowing) 0.95f else 0.72f),
+                            ObsidianElevated.copy(alpha = if (activeHighlight) 0.94f else 0.78f),
                             containerColor
                         )
                     )
                 )
                 .border(
-                    width = if (isGlowing) 1.5.dp else 0.75.dp,
+                    width = if (isDropTarget) 1.8.dp else if (isGlowing) 1.4.dp else 0.8.dp,
                     color = borderColor,
-                    shape = tileShape
+                    shape = RectangleShape
                 )
+                .drawBehind {
+                    // Subtle cyber corner accent ticks on top-left and bottom-right
+                    val tick = 5.dp.toPx()
+                    val stroke = 1.4.dp.toPx()
+                    val tickColor = if (activeHighlight) ElectricCyan else ElectricCyan.copy(alpha = 0.45f)
+                    drawLine(tickColor, Offset(0f, stroke / 2f), Offset(tick, stroke / 2f), stroke)
+                    drawLine(tickColor, Offset(stroke / 2f, 0f), Offset(stroke / 2f, tick), stroke)
+                    drawLine(
+                        tickColor,
+                        Offset(size.width - tick, size.height - stroke / 2f),
+                        Offset(size.width, size.height - stroke / 2f),
+                        stroke
+                    )
+                    drawLine(
+                        tickColor,
+                        Offset(size.width - stroke / 2f, size.height - tick),
+                        Offset(size.width - stroke / 2f, size.height),
+                        stroke
+                    )
+                }
                 .semantics { contentDescription = launchDesc }
                 .testTag(testTag)
-                .combinedClickable(
-                    interactionSource = interactionSource,
-                    indication = ripple(
-                        bounded = true,
-                        color = ElectricCyan
-                    ),
-                    role = Role.Button,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onTap()
-                    },
-                    onLongClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onLongPress()
-                    }
-                ),
+                .then(clickModifier),
             contentAlignment = Alignment.Center
         ) {
             SingleColorGlyph(

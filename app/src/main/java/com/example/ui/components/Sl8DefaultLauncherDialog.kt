@@ -15,15 +15,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -41,7 +39,7 @@ import com.example.R
 import com.example.model.IconRenderMode
 import com.example.model.IconToneMode
 import com.example.model.LauncherPreferences
-import com.example.ui.theme.BrushedSilver
+import com.example.ui.theme.CyberWhite
 import com.example.ui.theme.CyanSubtle
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.HairlineSilver
@@ -55,14 +53,12 @@ fun Sl8DefaultLauncherDialog(
     preferences: LauncherPreferences,
     isImeEnabled: Boolean,
     isImeDefault: Boolean,
-    isLockWallpaperActive: Boolean = false,
     onIconRenderModeChange: (IconRenderMode) -> Unit,
     onIconToneChange: (IconToneMode) -> Unit,
     onGridColumnsChange: (Int) -> Unit,
     onGlowDurationChange: (Long) -> Unit,
     onOpenOverrides: () -> Unit,
     onSetupSystemKeyboard: () -> Unit,
-    onSetLockscreenWallpaper: () -> Unit = {},
     onSetDefaultLauncher: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -70,7 +66,6 @@ fun Sl8DefaultLauncherDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        val dialogShape = RoundedCornerShape(26.dp)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -81,7 +76,7 @@ fun Sl8DefaultLauncherDialog(
                 modifier = Modifier
                     .widthIn(max = 520.dp)
                     .fillMaxWidth()
-                    .clip(dialogShape)
+                    .clip(RectangleShape)
                     .background(
                         brush = Brush.verticalGradient(
                             colors = listOf(
@@ -95,31 +90,28 @@ fun Sl8DefaultLauncherDialog(
                         width = 1.dp,
                         brush = Brush.verticalGradient(
                             colors = listOf(
-                                ElectricCyan.copy(alpha = 0.7f),
+                                ElectricCyan.copy(alpha = 0.78f),
                                 HairlineSilver
                             )
                         ),
-                        shape = dialogShape
+                        shape = RectangleShape
                     )
                     .verticalScroll(rememberScrollState())
                     .padding(20.dp)
                     .testTag("default_launcher_dialog"),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Status Badge
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(CyanSubtle)
-                        .border(0.75.dp, ElectricCyan.copy(alpha = 0.55f), RoundedCornerShape(50))
+                        .background(CyanSubtle, RectangleShape)
+                        .border(0.75.dp, ElectricCyan.copy(alpha = 0.6f), RectangleShape)
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = Modifier
                             .size(6.dp)
-                            .clip(CircleShape)
-                            .background(ElectricCyan)
+                            .background(ElectricCyan, RectangleShape)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
@@ -132,15 +124,15 @@ fun Sl8DefaultLauncherDialog(
                 Text(
                     text = stringResource(R.string.default_dialog_title),
                     style = MaterialTheme.typography.headlineSmall,
-                    color = BrushedSilver
+                    color = CyberWhite
                 )
 
-                // All-Encompassing Icon Set Selector
+                // Standard vs Monochromatic Cyber Icon Style
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = stringResource(R.string.default_dialog_icon_question),
                         style = MaterialTheme.typography.titleMedium,
-                        color = BrushedSilver
+                        color = CyberWhite
                     )
 
                     Row(
@@ -185,7 +177,6 @@ fun Sl8DefaultLauncherDialog(
                     )
                 }
 
-                // Monochrome Tone Selector
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = stringResource(R.string.settings_icon_tone),
@@ -215,7 +206,6 @@ fun Sl8DefaultLauncherDialog(
                     }
                 }
 
-                // Grid Columns & Glow Duration
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = stringResource(R.string.settings_grid_columns),
@@ -258,7 +248,6 @@ fun Sl8DefaultLauncherDialog(
                     }
                 }
 
-                // Direct Custom App Icon & Target Override Trigger
                 val overrideCount = preferences.iconOverrides.size
                 val overrideLabel = if (overrideCount > 0) {
                     "${stringResource(R.string.default_dialog_customize_apps)} ($overrideCount)"
@@ -269,9 +258,8 @@ fun Sl8DefaultLauncherDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(ObsidianElevated)
-                        .border(0.85.dp, ElectricCyan.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                        .background(ObsidianElevated, RectangleShape)
+                        .border(0.85.dp, ElectricCyan.copy(alpha = 0.55f), RectangleShape)
                         .clickable(onClick = onOpenOverrides)
                         .padding(horizontal = 14.dp)
                         .testTag("dialog_customize_overrides_button"),
@@ -289,7 +277,7 @@ fun Sl8DefaultLauncherDialog(
                         Text(
                             text = overrideLabel,
                             style = MaterialTheme.typography.labelMedium,
-                            color = BrushedSilver
+                            color = CyberWhite
                         )
                     }
                     Icon(
@@ -300,7 +288,6 @@ fun Sl8DefaultLauncherDialog(
                     )
                 }
 
-                // System Default Keyboard Setup Row
                 val imeActionLabel = when {
                     isImeDefault -> stringResource(R.string.ime_status_default)
                     isImeEnabled -> stringResource(R.string.settings_select_ime)
@@ -310,12 +297,11 @@ fun Sl8DefaultLauncherDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(ObsidianElevated)
+                        .background(ObsidianElevated, RectangleShape)
                         .border(
                             width = 0.85.dp,
                             color = if (isImeDefault) ElectricCyan else HairlineSilver,
-                            shape = RoundedCornerShape(14.dp)
+                            shape = RectangleShape
                         )
                         .clickable(onClick = onSetupSystemKeyboard)
                         .padding(horizontal = 14.dp)
@@ -334,7 +320,7 @@ fun Sl8DefaultLauncherDialog(
                         Text(
                             text = imeActionLabel,
                             style = MaterialTheme.typography.labelMedium,
-                            color = if (isImeDefault) ElectricCyan else BrushedSilver
+                            color = if (isImeDefault) ElectricCyan else CyberWhite
                         )
                     }
                     Text(
@@ -344,59 +330,14 @@ fun Sl8DefaultLauncherDialog(
                     )
                 }
 
-                // Device Lockscreen Wallpaper Setup Row
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(ObsidianElevated)
-                        .border(
-                            width = 0.85.dp,
-                            color = if (isLockWallpaperActive) ElectricCyan else HairlineSilver,
-                            shape = RoundedCornerShape(14.dp)
-                        )
-                        .clickable(onClick = onSetLockscreenWallpaper)
-                        .padding(horizontal = 14.dp)
-                        .testTag("dialog_set_lockscreen_button"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Outlined.Wallpaper,
-                            contentDescription = null,
-                            tint = ElectricCyan,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = if (isLockWallpaperActive) {
-                                "${stringResource(R.string.default_dialog_set_lockscreen)} (ACTIVE)"
-                            } else {
-                                stringResource(R.string.default_dialog_set_lockscreen)
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (isLockWallpaperActive) ElectricCyan else BrushedSilver
-                        )
-                    }
-                    Text(
-                        text = "LOCK",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TitaniumSilver
-                    )
-                }
-
                 Spacer(modifier = Modifier.height(2.dp))
 
-                // Primary Set Default CTA + Continue CTA
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(ElectricCyan)
+                            .background(ElectricCyan, RectangleShape)
                             .clickable(onClick = onSetDefaultLauncher)
                             .testTag("dialog_set_default_button"),
                         verticalAlignment = Alignment.CenterVertically,
@@ -420,9 +361,8 @@ fun Sl8DefaultLauncherDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(ObsidianElevated)
-                            .border(0.75.dp, HairlineSilver, RoundedCornerShape(16.dp))
+                            .background(ObsidianElevated, RectangleShape)
+                            .border(0.85.dp, HairlineSilver, RectangleShape)
                             .clickable(onClick = onDismiss)
                             .testTag("dialog_apply_continue_button"),
                         contentAlignment = Alignment.Center
@@ -430,7 +370,7 @@ fun Sl8DefaultLauncherDialog(
                         Text(
                             text = stringResource(R.string.default_dialog_apply),
                             style = MaterialTheme.typography.labelMedium,
-                            color = BrushedSilver
+                            color = CyberWhite
                         )
                     }
                 }
@@ -446,16 +386,15 @@ private fun DialogOptionPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(14.dp)
     Box(
         modifier = modifier
             .height(46.dp)
-            .clip(shape)
+            .clip(RectangleShape)
             .background(if (selected) CyanSubtle else ObsidianElevated)
             .border(
                 width = if (selected) 1.2.dp else 0.75.dp,
                 color = if (selected) ElectricCyan else HairlineSilver,
-                shape = shape
+                shape = RectangleShape
             )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
@@ -463,7 +402,7 @@ private fun DialogOptionPill(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = if (selected) ElectricCyan else BrushedSilver
+            color = if (selected) ElectricCyan else CyberWhite
         )
     }
 }

@@ -1,6 +1,8 @@
 package com.example.ui.components
 
 import android.appwidget.AppWidgetHostView
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,10 +27,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AspectRatio
@@ -60,6 +60,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -83,6 +85,8 @@ import com.example.model.InstalledApp
 import com.example.model.Sl8AppFolder
 import com.example.model.Sl8WidgetEntry
 import com.example.ui.theme.BrushedSilver
+import com.example.ui.theme.CyberWhite
+import com.example.ui.theme.CyanBright
 import com.example.ui.theme.CyanSubtle
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.HairlineSilver
@@ -101,32 +105,42 @@ fun Sl8FolderTile(
     iconOverrides: Map<String, AppIconOverride>,
     onTap: () -> Unit,
     modifier: Modifier = Modifier,
-    tileSize: Dp = 62.dp
+    tileSize: Dp = 62.dp,
+    isDropTarget: Boolean = false
 ) {
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val desc = stringResource(R.string.cd_open_folder, folder.name)
-    val tint = if (iconTone == IconToneMode.CYAN) ElectricCyan else BrushedSilver
-    val shape = RoundedCornerShape(18.dp)
+    val tint = if (iconTone == IconToneMode.CYAN) ElectricCyan else CyberWhite
+    val borderColor by animateColorAsState(
+        targetValue = if (isDropTarget) CyanBright else ElectricCyan.copy(alpha = 0.65f),
+        animationSpec = tween(120),
+        label = "folder_drop_border"
+    )
 
     Box(
-        modifier = modifier.size(tileSize + 16.dp),
+        modifier = modifier.size(tileSize + 14.dp),
         contentAlignment = Alignment.Center
     ) {
         Box(
             modifier = Modifier
                 .size(tileSize)
                 .minimumInteractiveComponentSize()
-                .clip(shape)
+                .graphicsLayer {
+                    val s = if (isDropTarget) 1.09f else 1f
+                    scaleX = s
+                    scaleY = s
+                }
+                .clip(RectangleShape)
                 .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            ObsidianElevated.copy(alpha = 0.85f),
-                            ObsidianSurface.copy(alpha = 0.86f)
+                            if (isDropTarget) ElectricCyan.copy(alpha = 0.25f) else ObsidianElevated.copy(alpha = 0.88f),
+                            ObsidianSurface.copy(alpha = 0.90f)
                         )
                     )
                 )
-                .border(0.95.dp, ElectricCyan.copy(alpha = 0.55f), shape)
+                .border(if (isDropTarget) 1.8.dp else 1.dp, borderColor, RectangleShape)
                 .semantics { contentDescription = desc }
                 .testTag("home_folder_${folder.id}")
                 .combinedClickable(
@@ -142,7 +156,7 @@ fun Sl8FolderTile(
                         onTap()
                     }
                 )
-                .padding(8.dp),
+                .padding(7.dp),
             contentAlignment = Alignment.Center
         ) {
             if (previewApps.isEmpty()) {
@@ -177,7 +191,7 @@ fun Sl8FolderTile(
                                     Box(
                                         modifier = Modifier
                                             .size(18.dp)
-                                            .border(0.5.dp, HairlineSilver.copy(alpha = 0.45f), RoundedCornerShape(4.dp))
+                                            .border(0.5.dp, HairlineSilver.copy(alpha = 0.45f), RectangleShape)
                                     )
                                 }
                             }
@@ -186,13 +200,12 @@ fun Sl8FolderTile(
                 }
             }
 
-            // Corner HUD cyan pip indicating folder container
+            // Sharp cyan square corner indicator
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .size(5.dp)
-                    .clip(CircleShape)
-                    .background(ElectricCyan)
+                    .background(ElectricCyan, RectangleShape)
             )
         }
     }
@@ -223,25 +236,23 @@ fun Sl8FolderOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(ObsidianVoid.copy(alpha = 0.72f))
+                .background(ObsidianVoid.copy(alpha = 0.76f))
                 .clickable(onClick = onDismiss)
                 .padding(horizontal = 20.dp),
             contentAlignment = Alignment.Center
         ) {
-            val cardShape = RoundedCornerShape(22.dp)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 520.dp)
-                    .clip(cardShape)
+                    .clip(RectangleShape)
                     .background(ObsidianSurface.copy(alpha = 0.96f))
-                    .border(1.dp, ElectricCyan.copy(alpha = 0.65f), cardShape)
+                    .border(1.dp, ElectricCyan.copy(alpha = 0.75f), RectangleShape)
                     .clickable(enabled = false) {}
                     .padding(18.dp)
                     .testTag("sl8_folder_overlay"),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Header: Editable folder name + Close
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -267,7 +278,8 @@ fun Sl8FolderOverlay(
                             )
                         },
                         singleLine = true,
-                        textStyle = MaterialTheme.typography.titleMedium.copy(color = BrushedSilver),
+                        shape = RectangleShape,
+                        textStyle = MaterialTheme.typography.titleMedium.copy(color = CyberWhite),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = ElectricCyan,
                             unfocusedBorderColor = HairlineSilver,
@@ -286,12 +298,11 @@ fun Sl8FolderOverlay(
                         Icon(
                             imageVector = Icons.Outlined.Close,
                             contentDescription = stringResource(R.string.cd_close_folder),
-                            tint = BrushedSilver
+                            tint = CyberWhite
                         )
                     }
                 }
 
-                // Quick folder actions bar (Add App, Edit Items, Delete Folder)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -339,14 +350,14 @@ fun Sl8FolderOverlay(
                         Icon(
                             imageVector = Icons.Outlined.CreateNewFolder,
                             contentDescription = null,
-                            tint = ElectricCyan.copy(alpha = 0.6f),
+                            tint = ElectricCyan.copy(alpha = 0.65f),
                             modifier = Modifier.size(34.dp)
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = stringResource(R.string.folder_empty_title),
                             style = MaterialTheme.typography.titleMedium,
-                            color = BrushedSilver
+                            color = CyberWhite
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -402,9 +413,8 @@ fun Sl8FolderOverlay(
                                             Box(
                                                 modifier = Modifier
                                                     .size(22.dp)
-                                                    .clip(CircleShape)
-                                                    .background(ObsidianVoid)
-                                                    .border(1.dp, ElectricCyan, CircleShape),
+                                                    .background(ObsidianVoid, RectangleShape)
+                                                    .border(1.dp, ElectricCyan, RectangleShape),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Icon(
@@ -444,16 +454,15 @@ private fun FolderActionPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(12.dp)
     Row(
         modifier = modifier
             .height(48.dp)
-            .clip(shape)
+            .clip(RectangleShape)
             .background(if (highlighted) CyanSubtle else ObsidianElevated)
             .border(
                 width = if (highlighted) 1.dp else 0.75.dp,
                 color = if (highlighted) ElectricCyan else HairlineSilver,
-                shape = shape
+                shape = RectangleShape
             )
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 8.dp),
@@ -463,14 +472,14 @@ private fun FolderActionPill(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (highlighted) ElectricCyan else BrushedSilver,
+            tint = if (highlighted) ElectricCyan else CyberWhite,
             modifier = Modifier.size(16.dp)
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = if (highlighted) ElectricCyan else BrushedSilver,
+            color = if (highlighted) ElectricCyan else CyberWhite,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -490,8 +499,9 @@ fun Sl8FolderAssignSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        shape = RectangleShape,
         containerColor = ObsidianSurface,
-        contentColor = BrushedSilver,
+        contentColor = CyberWhite,
         dragHandle = null
     ) {
         Column(
@@ -518,9 +528,8 @@ fun Sl8FolderAssignSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(CyanSubtle)
-                    .border(1.dp, ElectricCyan, RoundedCornerShape(14.dp))
+                    .background(CyanSubtle, RectangleShape)
+                    .border(1.dp, ElectricCyan, RectangleShape)
                     .clickable(onClick = onCreateNewFolderWithApp)
                     .padding(horizontal = 14.dp, vertical = 12.dp)
                     .testTag("folder_assign_create_new"),
@@ -551,9 +560,8 @@ fun Sl8FolderAssignSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(ObsidianElevated)
-                            .border(0.75.dp, HairlineSilver, RoundedCornerShape(14.dp))
+                            .background(ObsidianElevated, RectangleShape)
+                            .border(0.75.dp, HairlineSilver, RectangleShape)
                             .clickable { onSelectFolder(folder) }
                             .padding(horizontal = 14.dp, vertical = 10.dp)
                             .testTag("folder_assign_item_${folder.id}"),
@@ -564,14 +572,14 @@ fun Sl8FolderAssignSheet(
                             Icon(
                                 imageVector = Icons.Outlined.Folder,
                                 contentDescription = null,
-                                tint = BrushedSilver,
+                                tint = CyberWhite,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = folder.name,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = BrushedSilver
+                                color = CyberWhite
                             )
                         }
                         Text(
@@ -598,8 +606,9 @@ fun Sl8FolderAddAppsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        shape = RectangleShape,
         containerColor = ObsidianSurface,
-        contentColor = BrushedSilver,
+        contentColor = CyberWhite,
         dragHandle = null
     ) {
         Column(
@@ -652,12 +661,11 @@ fun Sl8FolderAddAppsSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (inFolder) CyanSubtle else ObsidianElevated)
+                            .background(if (inFolder) CyanSubtle else ObsidianElevated, RectangleShape)
                             .border(
                                 width = if (inFolder) 1.dp else 0.75.dp,
                                 color = if (inFolder) ElectricCyan else HairlineSilver,
-                                shape = RoundedCornerShape(14.dp)
+                                shape = RectangleShape
                             )
                             .clickable { onToggleApp(app, inFolder) }
                             .padding(horizontal = 14.dp, vertical = 10.dp)
@@ -669,7 +677,7 @@ fun Sl8FolderAddAppsSheet(
                             Text(
                                 text = app.label,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = BrushedSilver,
+                                color = CyberWhite,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -701,7 +709,6 @@ fun Sl8HomeWidgetCard(
     onRemoveWidget: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val cardShape = RoundedCornerShape(16.dp)
     val hostView = remember(entry.appWidgetId, entry.heightDp, hostViewFactory) {
         hostViewFactory?.invoke(entry)
     }
@@ -709,15 +716,15 @@ fun Sl8HomeWidgetCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(cardShape)
-            .background(ObsidianSurface.copy(alpha = 0.76f))
-            .border(0.75.dp, HairlineSilver, cardShape)
+            .clip(RectangleShape)
+            .background(ObsidianSurface.copy(alpha = 0.78f))
+            .border(0.85.dp, HairlineSilver, RectangleShape)
             .testTag("home_widget_card_${entry.appWidgetId}")
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(ObsidianElevated.copy(alpha = 0.65f))
+                .background(ObsidianElevated.copy(alpha = 0.70f))
                 .padding(start = 12.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
@@ -736,7 +743,7 @@ fun Sl8HomeWidgetCard(
                 Text(
                     text = entry.label.uppercase(),
                     style = MaterialTheme.typography.labelSmall,
-                    color = BrushedSilver,
+                    color = CyberWhite,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -805,8 +812,9 @@ fun Sl8WidgetPickerSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        shape = RectangleShape,
         containerColor = ObsidianSurface,
-        contentColor = BrushedSilver,
+        contentColor = CyberWhite,
         dragHandle = null
     ) {
         Column(
@@ -842,7 +850,7 @@ fun Sl8WidgetPickerSheet(
                     Icon(
                         imageVector = Icons.Outlined.Close,
                         contentDescription = stringResource(R.string.cd_close_settings),
-                        tint = BrushedSilver
+                        tint = CyberWhite
                     )
                 }
             }
@@ -871,9 +879,8 @@ fun Sl8WidgetPickerSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(ObsidianElevated)
-                                .border(0.75.dp, HairlineSilver, RoundedCornerShape(14.dp))
+                                .background(ObsidianElevated, RectangleShape)
+                                .border(0.75.dp, HairlineSilver, RectangleShape)
                                 .clickable { onSelectProvider(provider) }
                                 .padding(horizontal = 14.dp, vertical = 12.dp)
                                 .testTag("widget_provider_item_$index"),
@@ -884,7 +891,7 @@ fun Sl8WidgetPickerSheet(
                                 Text(
                                     text = provider.label,
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = BrushedSilver,
+                                    color = CyberWhite,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
