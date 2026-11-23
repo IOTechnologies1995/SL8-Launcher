@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -51,16 +52,51 @@ fun CyberDock(
     onOpenDrawer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
+        val availableW = maxWidth
+        val isExpanded = availableW >= 800.dp
+        val isMedium = availableW >= 560.dp && !isExpanded
+
+        val dockMaxWidth = when {
+            isExpanded -> (availableW * 0.92f).coerceIn(720.dp, 980.dp)
+            isMedium -> (availableW * 0.94f).coerceIn(540.dp, 740.dp)
+            else -> 520.dp
+        }
+        val tileSize = when {
+            isExpanded -> 68.dp
+            isMedium -> 60.dp
+            else -> 52.dp
+        }
+        val glyphSize = when {
+            isExpanded -> 32.dp
+            isMedium -> 28.dp
+            else -> 24.dp
+        }
+        val drawerSlotSize = when {
+            isExpanded -> 84.dp
+            isMedium -> 74.dp
+            else -> 66.dp
+        }
+        val innerPadH = when {
+            isExpanded -> 16.dp
+            isMedium -> 12.dp
+            else -> 8.dp
+        }
+        val innerPadV = when {
+            isExpanded -> 10.dp
+            isMedium -> 8.dp
+            else -> 6.dp
+        }
+
         Box(
             modifier = Modifier
-                .widthIn(max = 520.dp)
+                .widthIn(max = dockMaxWidth)
                 .fillMaxWidth()
                 .clip(RectangleShape)
                 .background(
@@ -82,7 +118,8 @@ fun CyberDock(
                     ),
                     shape = RectangleShape
                 )
-                .padding(horizontal = 8.dp, vertical = 6.dp)
+                .padding(horizontal = innerPadH, vertical = innerPadV)
+                .testTag("cyber_dock_container")
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -99,8 +136,8 @@ fun CyberDock(
                         isGlowing = glowingSlotKey == slotKey,
                         onTap = { onAppTap(app, slotKey) },
                         onLongPress = { onAppLongPress(app) },
-                        tileSize = 52.dp,
-                        glyphSize = 24.dp,
+                        tileSize = tileSize,
+                        glyphSize = glyphSize,
                         testTag = "dock_icon_${app.packageName}"
                     )
                 }
@@ -109,14 +146,14 @@ fun CyberDock(
                 val interactionSource = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
-                        .size(66.dp)
+                        .size(drawerSlotSize)
                         .minimumInteractiveComponentSize()
                         .testTag("open_drawer_button"),
                     contentAlignment = Alignment.Center
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(52.dp)
+                            .size(tileSize)
                             .clip(RectangleShape)
                             .background(CyanSubtle)
                             .border(
@@ -136,7 +173,7 @@ fun CyberDock(
                             imageVector = Icons.Outlined.Apps,
                             contentDescription = stringResource(R.string.cd_drawer_button),
                             tint = ElectricCyan,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(glyphSize)
                         )
                     }
                 }

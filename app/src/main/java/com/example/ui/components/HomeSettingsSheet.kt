@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Home
@@ -54,6 +55,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.model.BatteryWidgetStyle
 import com.example.model.ClockFontStyle
 import com.example.model.ClockScaleMode
 import com.example.model.ClockToneMode
@@ -95,6 +97,9 @@ fun HomeSettingsSheet(
     onWeatherUseFahrenheitChange: (Boolean) -> Unit,
     onSyncWeatherGps: () -> Unit,
     onSyncWeatherCity: (String) -> Unit,
+    onBatteryWidgetEnabledChange: (Boolean) -> Unit = {},
+    onBatteryWidgetStyleChange: (BatteryWidgetStyle) -> Unit = {},
+    onBatteryWidgetShowStatusChange: (Boolean) -> Unit = {},
     onCreateFolder: () -> Unit,
     onOpenWidgetPicker: () -> Unit,
     onOpenMappings: () -> Unit,
@@ -378,6 +383,56 @@ fun HomeSettingsSheet(
                         )
                     }
                 }
+
+                HorizontalDivider(color = HairlineSilver.copy(alpha = 0.55f), thickness = 0.75.dp)
+
+                SheetSwitchRow(
+                    icon = Icons.Outlined.BatteryChargingFull,
+                    label = stringResource(R.string.settings_battery_widget_toggle),
+                    checked = preferences.batteryWidgetEnabled,
+                    onCheckedChange = onBatteryWidgetEnabledChange,
+                    testTag = "toggle_battery_widget_row"
+                )
+
+                if (preferences.batteryWidgetEnabled) {
+                    SettingSubGroupLabel(stringResource(R.string.settings_battery_widget_style))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Sl8OptionPill(
+                            label = "GAUGE",
+                            selected = preferences.batteryWidgetStyle == BatteryWidgetStyle.GAUGE_BAR,
+                            onClick = { onBatteryWidgetStyleChange(BatteryWidgetStyle.GAUGE_BAR) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("battery_style_gauge_pill")
+                        )
+                        Sl8OptionPill(
+                            label = "CELL",
+                            selected = preferences.batteryWidgetStyle == BatteryWidgetStyle.CYBER_CELL,
+                            onClick = { onBatteryWidgetStyleChange(BatteryWidgetStyle.CYBER_CELL) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("battery_style_cell_pill")
+                        )
+                        Sl8OptionPill(
+                            label = "MINIMAL",
+                            selected = preferences.batteryWidgetStyle == BatteryWidgetStyle.COMPACT_TEXT,
+                            onClick = { onBatteryWidgetStyleChange(BatteryWidgetStyle.COMPACT_TEXT) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("battery_style_compact_pill")
+                        )
+                    }
+
+                    SheetSwitchRow(
+                        label = stringResource(R.string.settings_battery_widget_status),
+                        checked = preferences.batteryWidgetShowStatus,
+                        onCheckedChange = onBatteryWidgetShowStatusChange,
+                        testTag = "toggle_battery_status_row"
+                    )
+                }
             }
 
             // 02 // WALLPAPER BACKDROP
@@ -385,6 +440,51 @@ fun HomeSettingsSheet(
                 title = stringResource(R.string.home_section_wallpaper),
                 icon = Icons.Outlined.Wallpaper
             ) {
+                SettingSubGroupLabel(stringResource(R.string.settings_wallpaper_animated_title))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AnimatedWallpaperPresetThumb(
+                        label = "PULSE",
+                        preset = Sl8WallpaperPreset.ANIM_PULSE_GRID,
+                        selected = preferences.wallpaperPreset == Sl8WallpaperPreset.ANIM_PULSE_GRID,
+                        onClick = { onWallpaperPresetChange(Sl8WallpaperPreset.ANIM_PULSE_GRID) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("wallpaper_anim_pulse_grid")
+                    )
+                    AnimatedWallpaperPresetThumb(
+                        label = "MATRIX",
+                        preset = Sl8WallpaperPreset.ANIM_DATA_MATRIX,
+                        selected = preferences.wallpaperPreset == Sl8WallpaperPreset.ANIM_DATA_MATRIX,
+                        onClick = { onWallpaperPresetChange(Sl8WallpaperPreset.ANIM_DATA_MATRIX) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("wallpaper_anim_data_matrix")
+                    )
+                    AnimatedWallpaperPresetThumb(
+                        label = "RADAR",
+                        preset = Sl8WallpaperPreset.ANIM_ORBITAL_RADAR,
+                        selected = preferences.wallpaperPreset == Sl8WallpaperPreset.ANIM_ORBITAL_RADAR,
+                        onClick = { onWallpaperPresetChange(Sl8WallpaperPreset.ANIM_ORBITAL_RADAR) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("wallpaper_anim_orbital_radar")
+                    )
+                    AnimatedWallpaperPresetThumb(
+                        label = "WAVE",
+                        preset = Sl8WallpaperPreset.ANIM_NEURAL_WAVE,
+                        selected = preferences.wallpaperPreset == Sl8WallpaperPreset.ANIM_NEURAL_WAVE,
+                        onClick = { onWallpaperPresetChange(Sl8WallpaperPreset.ANIM_NEURAL_WAVE) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("wallpaper_anim_neural_wave")
+                    )
+                }
+
+                HorizontalDivider(color = HairlineSilver.copy(alpha = 0.55f), thickness = 0.75.dp)
+
                 SettingSubGroupLabel(stringResource(R.string.settings_wallpaper_title))
                 Row(
                     modifier = Modifier.fillMaxWidth(),

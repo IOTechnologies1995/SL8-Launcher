@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.BookmarkRemove
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.PushPin
@@ -79,6 +80,7 @@ import com.example.model.IconRenderMode
 import com.example.model.InstalledApp
 import com.example.model.LauncherPreferences
 import com.example.model.ReassignRequest
+import com.example.model.Sl8WallpaperPreset
 import com.example.model.SlotLocation
 import com.example.ui.theme.BrushedSilver
 import com.example.ui.theme.CyberWhite
@@ -107,7 +109,9 @@ fun AppContextSheet(
     onToggleDock: () -> Unit,
     onOpenAppInfo: () -> Unit,
     onDismiss: () -> Unit,
-    onAddToFolder: () -> Unit = {}
+    onAddToFolder: () -> Unit = {},
+    canUninstall: Boolean = false,
+    onUninstallApp: () -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -214,6 +218,16 @@ fun AppContextSheet(
                 onClick = onOpenAppInfo,
                 testTag = "context_app_info"
             )
+            if (canUninstall) {
+                HorizontalDivider(color = HairlineSilver.copy(alpha = 0.55f), thickness = 0.75.dp)
+                SheetActionRow(
+                    icon = Icons.Outlined.DeleteOutline,
+                    label = stringResource(R.string.action_uninstall_app),
+                    accent = CyberWhite,
+                    onClick = onUninstallApp,
+                    testTag = "context_uninstall_app"
+                )
+            }
         }
     }
 }
@@ -897,6 +911,67 @@ internal fun WallpaperPresetThumb(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .background(ObsidianVoid.copy(alpha = 0.78f))
+                .padding(vertical = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = 9.5.sp,
+                color = if (selected) ElectricCyan else BrushedSilver,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+internal fun AnimatedWallpaperPresetThumb(
+    label: String,
+    preset: Sl8WallpaperPreset,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .height(82.dp)
+            .clip(RectangleShape)
+            .background(ObsidianVoid)
+            .border(
+                width = if (selected) 1.5.dp else 0.75.dp,
+                color = if (selected) ElectricCyan else HairlineSilver,
+                shape = RectangleShape
+            )
+            .clickable(onClick = onClick)
+    ) {
+        Sl8AnimatedWallpaperCanvas(
+            preset = preset,
+            isThumbnail = true,
+            modifier = Modifier.matchParentSize()
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(3.dp)
+                .background(ObsidianVoid.copy(alpha = 0.82f), RectangleShape)
+                .border(0.6.dp, ElectricCyan.copy(alpha = 0.75f), RectangleShape)
+                .padding(horizontal = 4.dp, vertical = 1.dp)
+        ) {
+            Text(
+                text = "LIVE",
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = JetBrainsMonoFamily,
+                fontSize = 7.5.sp,
+                color = ElectricCyan,
+                maxLines = 1
+            )
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(ObsidianVoid.copy(alpha = 0.80f))
                 .padding(vertical = 4.dp),
             contentAlignment = Alignment.Center
         ) {

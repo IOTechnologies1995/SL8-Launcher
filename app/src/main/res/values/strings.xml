@@ -26,7 +26,7 @@
     <!-- Independent Homescreen Settings -->
     <string name="home_settings_title">HOMESCREEN SETTINGS</string>
     <string name="home_settings_subtitle">Press &amp; hold home screen anytime to configure</string>
-    <string name="home_section_clock_weather">01 // CLOCK &amp; WEATHER</string>
+    <string name="home_section_clock_weather">01 // CLOCK, WEATHER &amp; BATTERY</string>
     <string name="home_section_wallpaper">02 // WALLPAPER BACKDROP</string>
     <string name="home_section_icons_grid">03 // ICONS &amp; GRID MATRIX</string>
     <string name="home_section_workspace">04 // WIDGETS, FOLDERS &amp; SYSTEM</string>
@@ -72,14 +72,14 @@
     <string name="settings_keyboard_sound">Key Press Audio</string>
     <string name="settings_keyboard_haptic">Key Press Haptics</string>
     <string name="settings_keyboard_spellcheck">Spell Check &amp; Auto-Correction</string>
-    <string name="keyboard_brand_header">SL8 // GLASS</string>
+    <string name="keyboard_brand_header">SL8</string>
     <string name="keyboard_clear_label">CLR</string>
     <string name="keyboard_launch_label">RUN</string>
     <string name="cd_keyboard_toggle">Toggle SL8 keyboard</string>
     <string name="cd_keyboard_hide">Hide keyboard</string>
     <string name="cd_keyboard_backspace">Backspace</string>
     <string name="cd_keyboard_space">Space</string>
-    <string name="cd_keyboard_switch_ime">Switch system keyboard</string>
+    <string name="cd_keyboard_switch_ime">Cycle SL8 layout or hold for keyboard picker</string>
     <string name="cd_keyboard_sound_on">Mute keyboard sounds</string>
     <string name="cd_keyboard_sound_off">Enable keyboard sounds</string>
     <string name="cd_keyboard_voice">Voice to text input</string>
@@ -94,6 +94,7 @@
     <string name="action_override_icon">Override Icon Style</string>
     <string name="action_add_to_folder">Add to Folder</string>
     <string name="action_app_info">System App Info</string>
+    <string name="action_uninstall_app">Uninstall App</string>
     <string name="action_launch_now">Launch App</string>
 
     <string name="mappings_title">APP OVERRIDES &amp; MAPPINGS</string>
@@ -126,8 +127,11 @@
     <string name="settings_keyboard_sound_profile">Key Tone Profile</string>
     <string name="settings_keyboard_key_shape">Keycap Geometry</string>
     <string name="settings_keyboard_layout">Country / Keyboard Layout</string>
+    <string name="settings_keyboard_key_press_behavior">Key Press Behavior</string>
+    <string name="settings_keyboard_enter_mode">Enter Key Behavior</string>
 
-    <string name="settings_wallpaper_title">Pre-Installed Cyber Wallpapers</string>
+    <string name="settings_wallpaper_title">Pre-Installed Static Wallpapers</string>
+    <string name="settings_wallpaper_animated_title">Pre-Installed Animated Wallpapers</string>
     <string name="settings_wallpaper_pick_custom">Import Custom Wallpaper Photo</string>
     <string name="settings_weather_toggle">Weather Indicator With Clock</string>
     <string name="settings_weather_unit">Temperature Unit</string>
@@ -136,6 +140,10 @@
     <string name="settings_weather_city_set">Apply</string>
     <string name="weather_tap_sync">TAP SYNC</string>
     <string name="cd_weather_widget">Weather telemetry indicator</string>
+    <string name="settings_battery_widget_toggle">Battery Widget With Weather</string>
+    <string name="settings_battery_widget_style">Battery Widget Style</string>
+    <string name="settings_battery_widget_status">Show Power State Label</string>
+    <string name="cd_battery_widget">Battery telemetry widget</string>
 
     <string name="settings_create_folder">Create App Folder</string>
     <string name="settings_add_widget">Add Home Screen Widget</string>

@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -68,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.AvailableWidgetProvider
 import com.example.model.AppIconOverride
+import com.example.model.BatteryWidgetStyle
 import com.example.model.ClockFontStyle
 import com.example.model.ClockScaleMode
 import com.example.model.ClockToneMode
@@ -75,10 +77,12 @@ import com.example.model.IconRenderMode
 import com.example.model.IconToneMode
 import com.example.model.InstalledApp
 import com.example.model.KeyboardAccentMode
+import com.example.model.KeyboardEnterKeyMode
 import com.example.model.KeyboardFontStyle
 import com.example.model.KeyboardFrostMode
 import com.example.model.KeyboardHapticLevel
 import com.example.model.KeyboardHeightMode
+import com.example.model.KeyboardKeyPressBehavior
 import com.example.model.KeyboardKeyShape
 import com.example.model.KeyboardLayoutMode
 import com.example.model.KeyboardSoundProfile
@@ -96,6 +100,7 @@ import com.example.ui.components.IconOverridePickerSheet
 import com.example.ui.components.KeyboardSettingsSheet
 import com.example.ui.components.MappingsManagerSheet
 import com.example.ui.components.SingleColorGlyph
+import com.example.ui.components.Sl8AnimatedWallpaperCanvas
 import com.example.ui.components.Sl8DefaultLauncherDialog
 import com.example.ui.components.Sl8FolderAddAppsSheet
 import com.example.ui.components.Sl8FolderAssignSheet
@@ -191,6 +196,14 @@ fun LauncherHomeScreen(
     onSetKeyboardSoundProfile: (KeyboardSoundProfile) -> Unit = {},
     onSetKeyboardKeyShape: (KeyboardKeyShape) -> Unit = {},
     onSetKeyboardLayoutMode: (KeyboardLayoutMode) -> Unit = {},
+    onCycleKeyboardLayoutMode: () -> Unit = {},
+    onSetKeyboardKeyPressBehavior: (KeyboardKeyPressBehavior) -> Unit = {},
+    onSetKeyboardEnterKeyMode: (KeyboardEnterKeyMode) -> Unit = {},
+    onSetBatteryWidgetEnabled: (Boolean) -> Unit = {},
+    onSetBatteryWidgetStyle: (BatteryWidgetStyle) -> Unit = {},
+    onSetBatteryWidgetShowStatus: (Boolean) -> Unit = {},
+    canUninstallApp: (InstalledApp) -> Boolean = { true },
+    onUninstallApp: (InstalledApp) -> Unit = {},
     onOpenFolder: (String) -> Unit = {},
     onCloseFolder: () -> Unit = {},
     onCreateFolder: () -> Unit = {},
@@ -244,33 +257,41 @@ fun LauncherHomeScreen(
             .fillMaxSize()
             .background(ObsidianVoid)
     ) {
-        // Futuristic Cyber Wallpaper Layer
+        // Futuristic Cyber Wallpaper Layer (Custom Photo / Preinstalled Live Animation / Preinstalled Static Art)
         val bitmapToRender = customWallpaperBitmap
-        if (bitmapToRender != null) {
-            Image(
-                bitmap = bitmapToRender,
-                contentDescription = stringResource(R.string.cd_backdrop),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .testTag("home_wallpaper_image")
-            )
-        } else {
-            val presetRes = when (activeWallpaperPreset) {
-                Sl8WallpaperPreset.CYBER_GRID -> R.drawable.sl8_wall_grid_1794786497496
-                Sl8WallpaperPreset.ORBITAL_VOID -> R.drawable.sl8_wall_orbital_1794786498097
-                Sl8WallpaperPreset.MONOLITH_MESH -> R.drawable.sl8_wall_monolith_1794786498633
-                Sl8WallpaperPreset.OBSIDIAN_HORIZON,
-                Sl8WallpaperPreset.CUSTOM -> R.drawable.img_sl8_backdrop_1794664369862
+        when {
+            bitmapToRender != null -> {
+                Image(
+                    bitmap = bitmapToRender,
+                    contentDescription = stringResource(R.string.cd_backdrop),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("home_wallpaper_image")
+                )
             }
-            Image(
-                painter = painterResource(id = presetRes),
-                contentDescription = stringResource(R.string.cd_backdrop),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .testTag("home_wallpaper_image")
-            )
+            activeWallpaperPreset.isAnimated -> {
+                Sl8AnimatedWallpaperCanvas(
+                    preset = activeWallpaperPreset,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            else -> {
+                val presetRes = when (activeWallpaperPreset) {
+                    Sl8WallpaperPreset.CYBER_GRID -> R.drawable.sl8_wall_grid_1794786497496
+                    Sl8WallpaperPreset.ORBITAL_VOID -> R.drawable.sl8_wall_orbital_1794786498097
+                    Sl8WallpaperPreset.MONOLITH_MESH -> R.drawable.sl8_wall_monolith_1794786498633
+                    else -> R.drawable.img_sl8_backdrop_1794664369862
+                }
+                Image(
+                    painter = painterResource(id = presetRes),
+                    contentDescription = stringResource(R.string.cd_backdrop),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("home_wallpaper_image")
+                )
+            }
         }
 
         // High-contrast scrim ensuring crisp readability for white/cyan cyber HUD
@@ -345,7 +366,7 @@ fun LauncherHomeScreen(
 
                 val dragDistanceThresholdPx = with(density) { 18.dp.toPx() }
 
-                Box(
+                BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxSize()
                         .onGloballyPositioned { coords ->
@@ -390,9 +411,14 @@ fun LauncherHomeScreen(
                         .testTag("home_long_press_surface"),
                     contentAlignment = Alignment.TopCenter
                 ) {
+                    val homeMaxWidth = when {
+                        maxWidth >= 840.dp -> 1080.dp
+                        maxWidth >= 600.dp -> 820.dp
+                        else -> 680.dp
+                    }
                     Column(
                         modifier = Modifier
-                            .widthIn(max = 680.dp)
+                            .widthIn(max = homeMaxWidth)
                             .fillMaxSize()
                             .statusBarsPadding()
                             .displayCutoutPadding()
@@ -704,7 +730,8 @@ fun LauncherHomeScreen(
                     onVoiceClick = onVoiceInputClick,
                     isVoiceListening = uiState.isVoiceListening,
                     onReplaceSearchWord = onReplaceSearchWord,
-                    onOpenKeyboardSettings = onOpenKeyboardSettings
+                    onOpenKeyboardSettings = onOpenKeyboardSettings,
+                    onCycleKeyboardLayout = onCycleKeyboardLayoutMode
                 )
 
                 // Long-Press App Context Modal
@@ -727,7 +754,9 @@ fun LauncherHomeScreen(
                         onToggleDock = { onTogglePinDock(contextApp) },
                         onOpenAppInfo = { onOpenAppInfo(contextApp) },
                         onDismiss = onDismissContextMenu,
-                        onAddToFolder = { onOpenFolderAssignPicker(contextApp) }
+                        onAddToFolder = { onOpenFolderAssignPicker(contextApp) },
+                        canUninstall = canUninstallApp(contextApp),
+                        onUninstallApp = { onUninstallApp(contextApp) }
                     )
                 }
 
@@ -752,6 +781,9 @@ fun LauncherHomeScreen(
                         onWeatherUseFahrenheitChange = onSetWeatherUseFahrenheit,
                         onSyncWeatherGps = onSyncWeatherGps,
                         onSyncWeatherCity = onSyncWeatherCity,
+                        onBatteryWidgetEnabledChange = onSetBatteryWidgetEnabled,
+                        onBatteryWidgetStyleChange = onSetBatteryWidgetStyle,
+                        onBatteryWidgetShowStatusChange = onSetBatteryWidgetShowStatus,
                         onCreateFolder = onCreateFolder,
                         onOpenWidgetPicker = onOpenWidgetPicker,
                         onOpenMappings = onOpenMappings,
@@ -783,6 +815,8 @@ fun LauncherHomeScreen(
                         onKeyboardSwipeEnabledChange = onSetKeyboardSwipeEnabled,
                         onKeyboardSuggestionsEnabledChange = onSetKeyboardSuggestionsEnabled,
                         onKeyboardSpellCheckEnabledChange = onSetKeyboardSpellCheckEnabled,
+                        onKeyboardKeyPressBehaviorChange = onSetKeyboardKeyPressBehavior,
+                        onKeyboardEnterKeyModeChange = onSetKeyboardEnterKeyMode,
                         onDismiss = onCloseKeyboardSettings
                     )
                 }

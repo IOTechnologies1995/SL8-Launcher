@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.AppIconOverride
+import com.example.model.BatteryWidgetStyle
 import com.example.model.ClockFontStyle
 import com.example.model.ClockScaleMode
 import com.example.model.ClockToneMode
@@ -20,10 +21,12 @@ import com.example.model.IconOverrideType
 import com.example.model.IconRenderMode
 import com.example.model.IconToneMode
 import com.example.model.KeyboardAccentMode
+import com.example.model.KeyboardEnterKeyMode
 import com.example.model.KeyboardFontStyle
 import com.example.model.KeyboardFrostMode
 import com.example.model.KeyboardHapticLevel
 import com.example.model.KeyboardHeightMode
+import com.example.model.KeyboardKeyPressBehavior
 import com.example.model.KeyboardKeyShape
 import com.example.model.KeyboardLayoutMode
 import com.example.model.KeyboardSoundProfile
@@ -53,6 +56,8 @@ class LauncherPreferencesRepository(private val context: Context) {
         val KEYBOARD_SOUND_PROFILE = stringPreferencesKey("keyboard_sound_profile")
         val KEYBOARD_KEY_SHAPE = stringPreferencesKey("keyboard_key_shape")
         val KEYBOARD_LAYOUT_MODE = stringPreferencesKey("keyboard_layout_mode")
+        val KEYBOARD_KEY_PRESS_BEHAVIOR = stringPreferencesKey("keyboard_key_press_behavior")
+        val KEYBOARD_ENTER_KEY_MODE = stringPreferencesKey("keyboard_enter_key_mode")
         val KEYBOARD_SHOW_NUMBER_ROW = booleanPreferencesKey("keyboard_show_number_row")
         val KEYBOARD_SUGGESTIONS_ENABLED = booleanPreferencesKey("keyboard_suggestions_enabled")
         val KEYBOARD_SPELLCHECK_ENABLED = booleanPreferencesKey("keyboard_spellcheck_enabled")
@@ -68,6 +73,9 @@ class LauncherPreferencesRepository(private val context: Context) {
         val WEATHER_CODE = intPreferencesKey("weather_code")
         val WEATHER_IS_DAY = booleanPreferencesKey("weather_is_day")
         val WEATHER_UPDATED_MS = longPreferencesKey("weather_updated_ms")
+        val BATTERY_WIDGET_ENABLED = booleanPreferencesKey("battery_widget_enabled")
+        val BATTERY_WIDGET_STYLE = stringPreferencesKey("battery_widget_style")
+        val BATTERY_WIDGET_SHOW_STATUS = booleanPreferencesKey("battery_widget_show_status")
         val CLOCK_FONT_STYLE = stringPreferencesKey("clock_font_style")
         val CLOCK_TONE_MODE = stringPreferencesKey("clock_tone_mode")
         val CLOCK_SCALE_MODE = stringPreferencesKey("clock_scale_mode")
@@ -136,6 +144,16 @@ class LauncherPreferencesRepository(private val context: Context) {
                 prefs[Keys.KEYBOARD_LAYOUT_MODE] ?: KeyboardLayoutMode.QWERTY.name
             )
         }.getOrDefault(KeyboardLayoutMode.QWERTY)
+        val keyboardKeyPressBehavior = runCatching {
+            KeyboardKeyPressBehavior.valueOf(
+                prefs[Keys.KEYBOARD_KEY_PRESS_BEHAVIOR] ?: KeyboardKeyPressBehavior.POPUP_MAGNIFY.name
+            )
+        }.getOrDefault(KeyboardKeyPressBehavior.POPUP_MAGNIFY)
+        val keyboardEnterKeyMode = runCatching {
+            KeyboardEnterKeyMode.valueOf(
+                prefs[Keys.KEYBOARD_ENTER_KEY_MODE] ?: KeyboardEnterKeyMode.SMART_AUTO.name
+            )
+        }.getOrDefault(KeyboardEnterKeyMode.SMART_AUTO)
         val keyboardShowNumberRow = prefs[Keys.KEYBOARD_SHOW_NUMBER_ROW] ?: false
         val keyboardSuggestionsEnabled = prefs[Keys.KEYBOARD_SUGGESTIONS_ENABLED] ?: true
         val keyboardSpellCheckEnabled = prefs[Keys.KEYBOARD_SPELLCHECK_ENABLED] ?: true
@@ -155,6 +173,13 @@ class LauncherPreferencesRepository(private val context: Context) {
         val weatherCode = prefs[Keys.WEATHER_CODE]
         val weatherIsDay = prefs[Keys.WEATHER_IS_DAY] ?: true
         val weatherUpdatedMs = prefs[Keys.WEATHER_UPDATED_MS] ?: 0L
+        val batteryWidgetEnabled = prefs[Keys.BATTERY_WIDGET_ENABLED] ?: true
+        val batteryWidgetStyle = runCatching {
+            BatteryWidgetStyle.valueOf(
+                prefs[Keys.BATTERY_WIDGET_STYLE] ?: BatteryWidgetStyle.GAUGE_BAR.name
+            )
+        }.getOrDefault(BatteryWidgetStyle.GAUGE_BAR)
+        val batteryWidgetShowStatus = prefs[Keys.BATTERY_WIDGET_SHOW_STATUS] ?: true
 
         val clockFontStyle = runCatching {
             ClockFontStyle.valueOf(prefs[Keys.CLOCK_FONT_STYLE] ?: ClockFontStyle.JURA.name)
@@ -195,6 +220,8 @@ class LauncherPreferencesRepository(private val context: Context) {
             keyboardSoundProfile = keyboardSoundProfile,
             keyboardKeyShape = keyboardKeyShape,
             keyboardLayoutMode = keyboardLayoutMode,
+            keyboardKeyPressBehavior = keyboardKeyPressBehavior,
+            keyboardEnterKeyMode = keyboardEnterKeyMode,
             keyboardShowNumberRow = keyboardShowNumberRow,
             keyboardSuggestionsEnabled = keyboardSuggestionsEnabled,
             keyboardSpellCheckEnabled = keyboardSpellCheckEnabled,
@@ -210,6 +237,9 @@ class LauncherPreferencesRepository(private val context: Context) {
             weatherCode = weatherCode,
             weatherIsDay = weatherIsDay,
             weatherLastUpdatedMs = weatherUpdatedMs,
+            batteryWidgetEnabled = batteryWidgetEnabled,
+            batteryWidgetStyle = batteryWidgetStyle,
+            batteryWidgetShowStatus = batteryWidgetShowStatus,
             clockFontStyle = clockFontStyle,
             clockToneMode = clockToneMode,
             clockScaleMode = clockScaleMode,
@@ -280,6 +310,14 @@ class LauncherPreferencesRepository(private val context: Context) {
         context.sl8DataStore.edit { it[Keys.KEYBOARD_LAYOUT_MODE] = mode.name }
     }
 
+    suspend fun setKeyboardKeyPressBehavior(behavior: KeyboardKeyPressBehavior) {
+        context.sl8DataStore.edit { it[Keys.KEYBOARD_KEY_PRESS_BEHAVIOR] = behavior.name }
+    }
+
+    suspend fun setKeyboardEnterKeyMode(mode: KeyboardEnterKeyMode) {
+        context.sl8DataStore.edit { it[Keys.KEYBOARD_ENTER_KEY_MODE] = mode.name }
+    }
+
     suspend fun setKeyboardShowNumberRow(enabled: Boolean) {
         context.sl8DataStore.edit { it[Keys.KEYBOARD_SHOW_NUMBER_ROW] = enabled }
     }
@@ -313,6 +351,18 @@ class LauncherPreferencesRepository(private val context: Context) {
 
     suspend fun setWeatherUseFahrenheit(useFahrenheit: Boolean) {
         context.sl8DataStore.edit { it[Keys.WEATHER_USE_FAHRENHEIT] = useFahrenheit }
+    }
+
+    suspend fun setBatteryWidgetEnabled(enabled: Boolean) {
+        context.sl8DataStore.edit { it[Keys.BATTERY_WIDGET_ENABLED] = enabled }
+    }
+
+    suspend fun setBatteryWidgetStyle(style: BatteryWidgetStyle) {
+        context.sl8DataStore.edit { it[Keys.BATTERY_WIDGET_STYLE] = style.name }
+    }
+
+    suspend fun setBatteryWidgetShowStatus(show: Boolean) {
+        context.sl8DataStore.edit { it[Keys.BATTERY_WIDGET_SHOW_STATUS] = show }
     }
 
     suspend fun updateWeatherData(

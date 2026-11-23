@@ -3,7 +3,9 @@ package com.example
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Context
+import android.text.InputType
 import android.view.KeyEvent
+import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
@@ -11,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -28,6 +31,8 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AvailableWidgetProvider
+import com.example.ime.Sl8EnterKeyResolver
+import com.example.model.BatteryWidgetStyle
 import com.example.model.ClockFontStyle
 import com.example.model.ClockScaleMode
 import com.example.model.ClockToneMode
@@ -37,10 +42,12 @@ import com.example.model.IconRenderMode
 import com.example.model.IconToneMode
 import com.example.model.InstalledApp
 import com.example.model.KeyboardAccentMode
+import com.example.model.KeyboardEnterKeyMode
 import com.example.model.KeyboardFontStyle
 import com.example.model.KeyboardFrostMode
 import com.example.model.KeyboardHapticLevel
 import com.example.model.KeyboardHeightMode
+import com.example.model.KeyboardKeyPressBehavior
 import com.example.model.KeyboardKeyShape
 import com.example.model.KeyboardLayoutMode
 import com.example.model.KeyboardSoundProfile
@@ -49,12 +56,16 @@ import com.example.model.LauncherUiState
 import com.example.model.Sl8AppFolder
 import com.example.model.Sl8WallpaperPreset
 import com.example.model.Sl8WidgetEntry
+import com.example.model.SlotLocation
+import com.example.ui.components.AppContextSheet
+import com.example.ui.components.CyberDock
 import com.example.ui.components.Sl8BuiltInKeyboard
 import com.example.ui.components.Sl8WidgetPickerSheet
 import com.example.ui.components.Sl8WordSuggester
 import com.example.ui.screens.LauncherHomeScreen
 import com.example.ui.theme.Sl8Theme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -908,5 +919,276 @@ class ExampleRobolectricTest {
         composeRule.waitForIdle()
         assertEquals(1, backspaceCount)
         assertEquals("hiAb1zko", typed)
+    }
+
+    @Test
+    fun `keyboard header reads strictly SL8 and globe tap cycles layout without switching keyboard`() {
+        var layoutCycled = 0
+        var imePickerOpened = 0
+
+        composeRule.setContent {
+            Sl8Theme {
+                Sl8BuiltInKeyboard(
+                    onKeyPress = {},
+                    onBackspace = {},
+                    onClear = {},
+                    onSubmit = {},
+                    onHide = {},
+                    showSystemSwitch = true,
+                    onCycleLayout = { layoutCycled++ },
+                    onShowImePicker = { imePickerOpened++ },
+                    layoutMode = KeyboardLayoutMode.QWERTY
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("keyboard_brand_label")
+            .assertIsDisplayed()
+            .assertTextEquals("SL8")
+
+        composeRule.onNodeWithTag("keyboard_switch_ime_button").performTouchInput { click() }
+        composeRule.waitForIdle()
+        assertEquals(1, layoutCycled)
+        assertEquals(0, imePickerOpened)
+    }
+
+    @Test
+    fun `switching between ABC and 123 keeps keyboard height identical even with number row enabled`() {
+        composeRule.setContent {
+            Sl8Theme {
+                Box(modifier = Modifier.size(width = 390.dp, height = 420.dp)) {
+                    Sl8BuiltInKeyboard(
+                        onKeyPress = {},
+                        onBackspace = {},
+                        onClear = {},
+                        onSubmit = {},
+                        onHide = {},
+                        showShiftKey = true,
+                        showNumberRow = true
+                    )
+                }
+            }
+        }
+
+        val lettersHeight = composeRule.onNodeWithTag("keyboard_panel_container")
+            .fetchSemanticsNode().boundsInRoot.height
+
+        composeRule.onNodeWithTag("key_mode_toggle").performTouchInput { click() }
+        composeRule.waitForIdle()
+        val symbols1Height = composeRule.onNodeWithTag("keyboard_panel_container")
+            .fetchSemanticsNode().boundsInRoot.height
+
+        composeRule.onNodeWithTag("key_symbols_more").performTouchInput { click() }
+        composeRule.waitForIdle()
+        val symbols2Height = composeRule.onNodeWithTag("keyboard_panel_container")
+            .fetchSemanticsNode().boundsInRoot.height
+
+        assertEquals(lettersHeight, symbols1Height, 1f)
+        assertEquals(lettersHeight, symbols2Height, 1f)
+    }
+
+    @Test
+    fun `enlarged key preview popup displays while holding key when POPUP_MAGNIFY is selected`() {
+        var behavior by mutableStateOf(KeyboardKeyPressBehavior.POPUP_MAGNIFY)
+
+        composeRule.setContent {
+            Sl8Theme {
+                Box(modifier = Modifier.size(width = 380.dp, height = 380.dp)) {
+                    Sl8BuiltInKeyboard(
+                        onKeyPress = {},
+                        onBackspace = {},
+                        onClear = {},
+                        onSubmit = {},
+                        onHide = {},
+                        keyPressBehavior = behavior
+                    )
+                }
+            }
+        }
+
+        val surfaceBounds = composeRule.onNodeWithTag("keyboard_touch_surface").fetchSemanticsNode().boundsInRoot
+        val keyKBounds = composeRule.onNodeWithTag("key_K").fetchSemanticsNode().boundsInRoot
+        val posK = keyKBounds.center - surfaceBounds.topLeft
+
+        composeRule.onNodeWithTag("keyboard_touch_surface").performTouchInput {
+            down(pointerId = 0, position = posK)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("key_press_preview_popup").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("keyboard_touch_surface").performTouchInput {
+            up(pointerId = 0)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("key_press_preview_popup").assertDoesNotExist()
+
+        // Switching to GLOW_HIGHLIGHT suppresses floating popup
+        behavior = KeyboardKeyPressBehavior.GLOW_HIGHLIGHT
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("keyboard_touch_surface").performTouchInput {
+            down(pointerId = 0, position = posK)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("key_press_preview_popup").assertDoesNotExist()
+        composeRule.onNodeWithTag("keyboard_touch_surface").performTouchInput {
+            up(pointerId = 0)
+        }
+    }
+
+    @Test
+    fun `enter key resolver prevents random send actions in multiline and IME_FLAG_NO_ENTER_ACTION editors`() {
+        val multiLineWithSend = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            imeOptions = EditorInfo.IME_ACTION_SEND
+        }
+        val specMulti = Sl8EnterKeyResolver.resolve(multiLineWithSend, KeyboardEnterKeyMode.SMART_AUTO)
+        assertFalse(specMulti.performEditorAction)
+        assertEquals("ENTER", specMulti.label)
+
+        val noEnterFlag = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT
+            imeOptions = EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_ENTER_ACTION
+        }
+        val specNoEnter = Sl8EnterKeyResolver.resolve(noEnterFlag, KeyboardEnterKeyMode.SMART_AUTO)
+        assertFalse(specNoEnter.performEditorAction)
+        assertEquals("ENTER", specNoEnter.label)
+
+        val singleLineSearch = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+        }
+        val specSearch = Sl8EnterKeyResolver.resolve(singleLineSearch, KeyboardEnterKeyMode.SMART_AUTO)
+        assertTrue(specSearch.performEditorAction)
+        assertEquals(EditorInfo.IME_ACTION_SEARCH, specSearch.actionId)
+        assertEquals("SEARCH", specSearch.label)
+
+        val forcedNewline = Sl8EnterKeyResolver.resolve(singleLineSearch, KeyboardEnterKeyMode.ALWAYS_NEWLINE)
+        assertFalse(forcedNewline.performEditorAction)
+        assertEquals("ENTER", forcedNewline.label)
+    }
+
+    @Test
+    @Config(qualifiers = "w1024dp-h768dp")
+    fun `keyboard and homescreen dock scale cleanly on larger tablet displays`() {
+        val dockApp = InstalledApp(
+            packageName = "com.test.phone",
+            activityName = "com.test.phone.MainActivity",
+            label = "Phone",
+            glyphCategory = GlyphCategory.PHONE,
+            monochromeBitmap = null,
+            originalBitmap = null
+        )
+        composeRule.setContent {
+            Sl8Theme {
+                Box(modifier = Modifier.size(width = 1024.dp, height = 768.dp)) {
+                    Sl8BuiltInKeyboard(
+                        onKeyPress = {},
+                        onBackspace = {},
+                        onClear = {},
+                        onSubmit = {},
+                        onHide = {}
+                    )
+                    CyberDock(
+                        dockApps = listOf(dockApp),
+                        iconTone = IconToneMode.SILVER,
+                        iconRenderMode = IconRenderMode.MINIMAL_INTERPRETED,
+                        iconOverrides = emptyMap(),
+                        glowingSlotKey = null,
+                        onAppTap = { _, _ -> },
+                        onAppLongPress = {},
+                        onOpenDrawer = {}
+                    )
+                }
+            }
+        }
+
+        val kbBounds = composeRule.onNodeWithTag("keyboard_panel_container").fetchSemanticsNode().boundsInRoot
+        val dockBounds = composeRule.onNodeWithTag("cyber_dock_container").fetchSemanticsNode().boundsInRoot
+        val keyABounds = composeRule.onNodeWithTag("key_A").fetchSemanticsNode().boundsInRoot
+        val drawerBtnBounds = composeRule.onNodeWithTag("open_drawer_button").fetchSemanticsNode().boundsInRoot
+
+        assertTrue("Tablet keyboard should expand beyond 600dp width", kbBounds.width > 720f)
+        assertTrue("Tablet keyboard keys should scale taller than phone 47dp", keyABounds.height > 54f)
+        assertTrue("Tablet dock should expand beyond 520dp width", dockBounds.width > 680f)
+        assertTrue("Tablet dock slots should scale larger than 66dp", drawerBtnBounds.height >= 74f)
+    }
+
+    @Test
+    fun `animated wallpaper and customizable battery widget pair with weather and context sheet uninstalls app`() {
+        val testApp = InstalledApp(
+            packageName = "com.test.customapp",
+            activityName = "com.test.customapp.MainActivity",
+            label = "CyberNotes",
+            glyphCategory = GlyphCategory.NOTES,
+            monochromeBitmap = null,
+            originalBitmap = null
+        )
+        var uninstalledPkg: String? = null
+
+        val readyState = baseReadyState(
+            allApps = listOf(testApp),
+            homeApps = listOf(testApp),
+            telemetry = DeviceTelemetry(batteryPercent = 76, isCharging = true),
+            preferences = LauncherPreferences(
+                wallpaperPreset = Sl8WallpaperPreset.ANIM_ORBITAL_RADAR,
+                weatherEnabled = true,
+                batteryWidgetEnabled = true,
+                batteryWidgetStyle = BatteryWidgetStyle.CYBER_CELL,
+                batteryWidgetShowStatus = true
+            )
+        )
+
+        composeRule.setContent {
+            Sl8Theme {
+                LauncherHomeScreen(
+                    uiState = readyState.copy(
+                        contextMenuApp = testApp,
+                        contextMenuSlotTarget = SlotLocation.HOME
+                    ),
+                    onAppTap = { _, _ -> },
+                    onAppLongPress = { _, _ -> },
+                    onOpenDrawer = {},
+                    onCloseDrawer = {},
+                    onShowKeyboard = {},
+                    onHideKeyboard = {},
+                    onToggleKeyboard = {},
+                    onAppendSearchText = {},
+                    onBackspaceSearch = {},
+                    onClearSearch = {},
+                    onSubmitSearchLaunch = {},
+                    onOpenSettings = {},
+                    onCloseSettings = {},
+                    onOpenMappings = {},
+                    onCloseMappings = {},
+                    onDismissDefaultDialog = {},
+                    onDismissContextMenu = {},
+                    onLaunchImmediate = {},
+                    onStartReassignSlot = { _, _ -> },
+                    onConfirmReassignSlot = {},
+                    onCancelReassignSlot = {},
+                    onOpenIconOverridePicker = {},
+                    onSetAppIconOverride = { _, _ -> },
+                    onCloseIconOverridePicker = {},
+                    onTogglePinHome = {},
+                    onTogglePinDock = {},
+                    onOpenAppInfo = {},
+                    onSetIconTone = {},
+                    onSetIconRenderMode = {},
+                    onSetGridColumns = {},
+                    onSetGlowDuration = {},
+                    onSetDefaultLauncher = {},
+                    onSetupSystemKeyboard = {},
+                    onResetLayout = {},
+                    canUninstallApp = { true },
+                    onUninstallApp = { uninstalledPkg = it.packageName }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("home_animated_wallpaper").assertExists()
+        composeRule.onNodeWithTag("hud_battery_widget").assertExists()
+        composeRule.onNodeWithTag("hud_weather_widget").assertExists()
+        composeRule.onNodeWithTag("context_uninstall_app").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals("com.test.customapp", uninstalledPkg)
     }
 }

@@ -12,6 +12,7 @@ import com.example.data.LauncherPreferencesRepository
 import com.example.data.TelemetryMonitor
 import com.example.data.WeatherRepository
 import com.example.model.AppIconOverride
+import com.example.model.BatteryWidgetStyle
 import com.example.model.ClockFontStyle
 import com.example.model.ClockScaleMode
 import com.example.model.ClockToneMode
@@ -20,10 +21,12 @@ import com.example.model.IconRenderMode
 import com.example.model.IconToneMode
 import com.example.model.InstalledApp
 import com.example.model.KeyboardAccentMode
+import com.example.model.KeyboardEnterKeyMode
 import com.example.model.KeyboardFontStyle
 import com.example.model.KeyboardFrostMode
 import com.example.model.KeyboardHapticLevel
 import com.example.model.KeyboardHeightMode
+import com.example.model.KeyboardKeyPressBehavior
 import com.example.model.KeyboardKeyShape
 import com.example.model.KeyboardLayoutMode
 import com.example.model.KeyboardSoundProfile
@@ -583,6 +586,43 @@ class LauncherViewModel(
 
     fun setKeyboardLayoutMode(mode: KeyboardLayoutMode) {
         viewModelScope.launch { prefsRepository.setKeyboardLayoutMode(mode) }
+    }
+
+    fun cycleKeyboardLayoutMode() {
+        val current = (uiState.value as? LauncherUiState.Ready)?.preferences?.keyboardLayoutMode
+            ?: KeyboardLayoutMode.QWERTY
+        val all = KeyboardLayoutMode.entries
+        val next = all[(all.indexOf(current) + 1) % all.size]
+        setKeyboardLayoutMode(next)
+    }
+
+    fun setKeyboardKeyPressBehavior(behavior: KeyboardKeyPressBehavior) {
+        viewModelScope.launch { prefsRepository.setKeyboardKeyPressBehavior(behavior) }
+    }
+
+    fun setKeyboardEnterKeyMode(mode: KeyboardEnterKeyMode) {
+        viewModelScope.launch { prefsRepository.setKeyboardEnterKeyMode(mode) }
+    }
+
+    fun setBatteryWidgetEnabled(enabled: Boolean) {
+        viewModelScope.launch { prefsRepository.setBatteryWidgetEnabled(enabled) }
+    }
+
+    fun setBatteryWidgetStyle(style: BatteryWidgetStyle) {
+        viewModelScope.launch { prefsRepository.setBatteryWidgetStyle(style) }
+    }
+
+    fun setBatteryWidgetShowStatus(show: Boolean) {
+        viewModelScope.launch { prefsRepository.setBatteryWidgetShowStatus(show) }
+    }
+
+    fun canUninstallApp(app: InstalledApp): Boolean {
+        return appRepository.canUninstallApp(app.packageName)
+    }
+
+    fun uninstallApp(app: InstalledApp) {
+        closeContextMenu()
+        appRepository.uninstallApp(app.packageName)
     }
 
     fun setKeyboardShowNumberRow(enabled: Boolean) {

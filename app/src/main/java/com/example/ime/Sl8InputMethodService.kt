@@ -6,12 +6,14 @@ import android.graphics.drawable.ColorDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.speech.SpeechRecognizer
+import android.text.InputType
 import android.text.TextUtils
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,7 +41,9 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.example.data.LauncherPreferencesRepository
+import com.example.model.KeyboardEnterKeyMode
 import com.example.model.KeyboardFrostMode
+import com.example.model.KeyboardLayoutMode
 import com.example.model.LauncherPreferences
 import com.example.ui.components.Sl8BuiltInKeyboard
 import com.example.ui.components.Sl8SuggestionItem
@@ -48,6 +52,51 @@ import com.example.ui.theme.Sl8Theme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+data class Sl8EnterKeySpec(
+    val performEditorAction: Boolean,
+    val actionId: Int,
+    val label: String
+)
+
+object Sl8EnterKeyResolver {
+    fun resolve(
+        editorInfo: EditorInfo?,
+        mode: KeyboardEnterKeyMode = KeyboardEnterKeyMode.SMART_AUTO
+    ): Sl8EnterKeySpec {
+        if (mode == KeyboardEnterKeyMode.ALWAYS_NEWLINE || editorInfo == null) {
+            return Sl8EnterKeySpec(
+                performEditorAction = false,
+                actionId = EditorInfo.IME_ACTION_NONE,
+                label = "ENTER"
+            )
+        }
+        val imeOptions = editorInfo.imeOptions
+        val inputType = editorInfo.inputType
+        val noEnterAction = (imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
+        val isMultiLine = (inputType and (InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_IME_MULTI_LINE)) != 0
+        if (noEnterAction || isMultiLine) {
+            return Sl8EnterKeySpec(
+                performEditorAction = false,
+                actionId = EditorInfo.IME_ACTION_NONE,
+                label = "ENTER"
+            )
+        }
+        val action = imeOptions and EditorInfo.IME_MASK_ACTION
+        return when (action) {
+            EditorInfo.IME_ACTION_SEARCH -> Sl8EnterKeySpec(true, action, "SEARCH")
+            EditorInfo.IME_ACTION_GO -> Sl8EnterKeySpec(true, action, "GO")
+            EditorInfo.IME_ACTION_SEND -> Sl8EnterKeySpec(true, action, "SEND")
+            EditorInfo.IME_ACTION_NEXT -> Sl8EnterKeySpec(true, action, "NEXT")
+            EditorInfo.IME_ACTION_DONE -> Sl8EnterKeySpec(true, action, "DONE")
+            else -> Sl8EnterKeySpec(
+                performEditorAction = false,
+                actionId = EditorInfo.IME_ACTION_NONE,
+                label = "ENTER"
+            )
+        }
+    }
+}
 
 class Sl8InputMethodService :
     InputMethodService(),
@@ -63,7 +112,9 @@ class Sl8InputMethodService :
     private var swipeAlternatives by mutableStateOf<List<String>>(emptyList())
     private var lastSwipedWord by mutableStateOf<String?>(null)
     private var isLocalVoiceListening by mutableStateOf(false)
+    private var activeEditorInfo by mutableStateOf<EditorInfo?>(null)
     private var latestSpellCheckEnabled: Boolean = true
+    private var latestEnterKeyMode: KeyboardEnterKeyMode = KeyboardEnterKeyMode.SMART_AUTO
     private var suggestionJob: Job? = null
     private var suppressNextSelectionSyncUntilMs: Long = 0L
 
@@ -115,6 +166,11 @@ class Sl8InputMethodService :
                 val voiceActive = isLocalVoiceListening || busListening
 
                 latestSpellCheckEnabled = prefs.keyboardSpellCheckEnabled
+                latestEnterKeyMode = prefs.keyboardEnterKeyMode
+
+                val enterKeySpec = remember(activeEditorInfo, prefs.keyboardEnterKeyMode) {
+                    Sl8EnterKeyResolver.resolve(activeEditorInfo ?: currentInputEditorInfo, prefs.keyboardEnterKeyMode)
+                }
 
                 val richSuggestions = remember(
                     contextTextBeforeCursor,
@@ -171,8 +227,10 @@ class Sl8InputMethodService :
                             onHide = { requestHideSelf(0) },
                             showShiftKey = true,
                             showSystemSwitch = true,
-                            onSwitchSystemKeyboard = { switchToNextIme() },
-                            submitLabel = resolveSubmitLabel(),
+                            onCycleLayout = { cycleSl8Layout(prefs.keyboardLayoutMode) },
+                            onShowImePicker = { showSystemImePicker() },
+                            onSwitchSystemKeyboard = { showSystemImePicker() },
+                            submitLabel = enterKeySpec.label,
                             soundEnabled = prefs.keyboardSoundEnabled,
                             onToggleSound = {
                                 lifecycleScope.launch {
@@ -191,7 +249,8 @@ class Sl8InputMethodService :
                             onSuggestionSelected = { word -> applySuggestedWord(word) },
                             soundProfile = prefs.keyboardSoundProfile,
                             keyShape = prefs.keyboardKeyShape,
-                            layoutMode = prefs.keyboardLayoutMode
+                            layoutMode = prefs.keyboardLayoutMode,
+                            keyPressBehavior = prefs.keyboardKeyPressBehavior
                         )
                     }
                 }
@@ -238,6 +297,7 @@ class Sl8InputMethodService :
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        activeEditorInfo = attribute
         swipeAlternatives = emptyList()
         lastSwipedWord = null
         refreshCursorContextImmediate()
@@ -245,6 +305,7 @@ class Sl8InputMethodService :
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        activeEditorInfo = info ?: currentInputEditorInfo
         configureFrostedWindow()
         ensureLifecycleResumed()
         refreshCursorContextImmediate()
@@ -525,43 +586,37 @@ class Sl8InputMethodService :
     private fun handleEnterAction() {
         val ic = currentInputConnection ?: return
         runCatching {
-            val editorInfo = currentInputEditorInfo
-            val action = (editorInfo?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
-            val handled = when (action) {
-                EditorInfo.IME_ACTION_SEARCH,
-                EditorInfo.IME_ACTION_GO,
-                EditorInfo.IME_ACTION_SEND,
-                EditorInfo.IME_ACTION_NEXT,
-                EditorInfo.IME_ACTION_DONE -> ic.performEditorAction(action)
-                else -> false
+            val spec = Sl8EnterKeyResolver.resolve(
+                editorInfo = activeEditorInfo ?: currentInputEditorInfo,
+                mode = latestEnterKeyMode
+            )
+            if (spec.performEditorAction) {
+                val handled = ic.performEditorAction(spec.actionId)
+                if (handled) return
             }
-            if (!handled) {
+            // Reliable newline insertion without randomly submitting posts/messages
+            val committed = ic.commitText("\n", 1)
+            if (!committed) {
                 ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
                 ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
             }
+            contextTextBeforeCursor = (contextTextBeforeCursor + "\n").takeLast(64)
+            scheduleSuggestionSync()
         }
     }
 
-    private fun switchToNextIme() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            if (!switchToNextInputMethod(false)) {
-                val imm = getSystemService(INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
-                imm?.showInputMethodPicker()
-            }
-        } else {
-            val imm = getSystemService(INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+    private fun cycleSl8Layout(current: KeyboardLayoutMode) {
+        val all = KeyboardLayoutMode.entries
+        val next = all[(all.indexOf(current) + 1) % all.size]
+        lifecycleScope.launch {
+            prefsRepository.setKeyboardLayoutMode(next)
+        }
+    }
+
+    private fun showSystemImePicker() {
+        runCatching {
+            val imm = getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager
             imm?.showInputMethodPicker()
-        }
-    }
-
-    private fun resolveSubmitLabel(): String {
-        val action = (currentInputEditorInfo?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
-        return when (action) {
-            EditorInfo.IME_ACTION_SEARCH -> "GO"
-            EditorInfo.IME_ACTION_SEND -> "SEND"
-            EditorInfo.IME_ACTION_NEXT -> "NEXT"
-            EditorInfo.IME_ACTION_DONE -> "DONE"
-            else -> "RET"
         }
     }
 }

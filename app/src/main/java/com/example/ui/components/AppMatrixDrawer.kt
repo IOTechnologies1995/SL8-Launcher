@@ -107,6 +107,7 @@ fun AppMatrixDrawer(
     isVoiceListening: Boolean = false,
     onReplaceSearchWord: (String) -> Unit = {},
     onOpenKeyboardSettings: (() -> Unit)? = null,
+    onCycleKeyboardLayout: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     BackHandler(enabled = isOpen) {
@@ -484,7 +485,9 @@ fun AppMatrixDrawer(
                         onSuggestionSelected = onReplaceSearchWord,
                         soundProfile = preferences.keyboardSoundProfile,
                         keyShape = preferences.keyboardKeyShape,
-                        layoutMode = preferences.keyboardLayoutMode
+                        layoutMode = preferences.keyboardLayoutMode,
+                        keyPressBehavior = preferences.keyboardKeyPressBehavior,
+                        onCycleLayout = onCycleKeyboardLayout
                     )
                 }
             }

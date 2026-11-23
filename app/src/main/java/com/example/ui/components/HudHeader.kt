@@ -79,6 +79,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.model.BatteryWidgetStyle
 import com.example.model.ClockFontStyle
 import com.example.model.ClockScaleMode
 import com.example.model.ClockToneMode
@@ -228,22 +229,37 @@ fun HudHeader(
                 }
             }
 
-            if (preferences.weatherEnabled || preferences.clockShowDate) {
+            if (preferences.weatherEnabled || preferences.batteryWidgetEnabled || preferences.clockShowDate) {
                 Column(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.padding(start = 8.dp)
                 ) {
-                    if (preferences.weatherEnabled) {
-                        HudWeatherChip(
-                            tempC = preferences.weatherTempC,
-                            useFahrenheit = preferences.weatherUseFahrenheit,
-                            weatherCode = preferences.weatherCode,
-                            isDay = preferences.weatherIsDay,
-                            cityName = preferences.weatherCityName,
-                            isLoading = isWeatherLoading,
-                            onClick = onWeatherClick
-                        )
+                    if (preferences.weatherEnabled || preferences.batteryWidgetEnabled) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (preferences.batteryWidgetEnabled) {
+                                HudBatteryWidget(
+                                    percent = telemetry.batteryPercent,
+                                    isCharging = telemetry.isCharging,
+                                    style = preferences.batteryWidgetStyle,
+                                    showStatus = preferences.batteryWidgetShowStatus
+                                )
+                            }
+                            if (preferences.weatherEnabled) {
+                                HudWeatherChip(
+                                    tempC = preferences.weatherTempC,
+                                    useFahrenheit = preferences.weatherUseFahrenheit,
+                                    weatherCode = preferences.weatherCode,
+                                    isDay = preferences.weatherIsDay,
+                                    cityName = preferences.weatherCityName,
+                                    isLoading = isWeatherLoading,
+                                    onClick = onWeatherClick
+                                )
+                            }
+                        }
                     }
 
                     if (preferences.clockShowDate) {
@@ -252,7 +268,7 @@ fun HudHeader(
                             style = MaterialTheme.typography.labelMedium,
                             color = TitaniumSilver,
                             modifier = Modifier
-                                .padding(bottom = if (preferences.weatherEnabled) 2.dp else 8.dp)
+                                .padding(bottom = if (preferences.weatherEnabled || preferences.batteryWidgetEnabled) 2.dp else 8.dp)
                                 .testTag("hud_clock_date")
                         )
                     }
@@ -770,6 +786,207 @@ private fun HudWeatherChip(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HudBatteryWidget(
+    percent: Int,
+    isCharging: Boolean,
+    style: BatteryWidgetStyle,
+    showStatus: Boolean
+) {
+    val clamped = percent.coerceIn(0, 100)
+    val widgetDesc = stringResource(R.string.cd_battery_widget)
+    val accent = when {
+        isCharging -> CyanBright
+        clamped <= 20 -> CyberWhite
+        else -> ElectricCyan
+    }
+    val statusText = when {
+        isCharging -> "CHG"
+        clamped >= 98 -> "FULL"
+        clamped <= 20 -> "LOW"
+        else -> "PWR"
+    }
+
+    Box(
+        modifier = Modifier
+            .defaultMinSize(minHeight = 48.dp)
+            .semantics { contentDescription = "$widgetDesc $clamped%" }
+            .testTag("hud_battery_widget"),
+        contentAlignment = Alignment.CenterEnd
+    ) {
+        when (style) {
+            BatteryWidgetStyle.GAUGE_BAR -> {
+                Column(
+                    modifier = Modifier
+                        .background(ObsidianSurface.copy(alpha = 0.86f), RectangleShape)
+                        .border(0.85.dp, accent.copy(alpha = 0.60f), RectangleShape)
+                        .padding(horizontal = 9.dp, vertical = 6.dp),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        if (isCharging) {
+                            Icon(
+                                imageVector = Icons.Outlined.Bolt,
+                                contentDescription = null,
+                                tint = CyanBright,
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
+                        Text(
+                            text = "$clamped%",
+                            style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMonoFamily),
+                            color = CyberWhite,
+                            maxLines = 1
+                        )
+                    }
+
+                    // Segmented cyber gauge bar
+                    Canvas(modifier = Modifier.size(width = 48.dp, height = 5.dp)) {
+                        val segments = 5
+                        val gap = 2.dp.toPx()
+                        val segW = (size.width - gap * (segments - 1)) / segments
+                        val litSegments = ((clamped / 100f) * segments).roundToInt().coerceIn(0, segments)
+                        for (i in 0 until segments) {
+                            val lit = i < litSegments || (i == 0 && clamped > 0)
+                            drawRect(
+                                color = if (lit) accent else GunmetalSilver.copy(alpha = 0.55f),
+                                topLeft = Offset(i * (segW + gap), 0f),
+                                size = Size(segW, size.height)
+                            )
+                        }
+                    }
+
+                    if (showStatus) {
+                        Text(
+                            text = statusText,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                            color = if (isCharging) CyanBright else TitaniumSilver,
+                            fontSize = 8.5.sp,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            BatteryWidgetStyle.CYBER_CELL -> {
+                Row(
+                    modifier = Modifier
+                        .background(ObsidianSurface.copy(alpha = 0.86f), RectangleShape)
+                        .border(0.85.dp, accent.copy(alpha = 0.60f), RectangleShape)
+                        .padding(horizontal = 9.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    // Vertical sharp cyber battery cell
+                    Canvas(modifier = Modifier.size(width = 13.dp, height = 22.dp)) {
+                        val capH = 2.5.dp.toPx()
+                        val capW = size.width * 0.48f
+                        val bodyTop = capH + 1.dp.toPx()
+                        val bodyH = size.height - bodyTop
+                        val strokePx = 1.1.dp.toPx()
+
+                        drawRect(
+                            color = accent,
+                            topLeft = Offset((size.width - capW) / 2f, 0f),
+                            size = Size(capW, capH)
+                        )
+                        drawRect(
+                            color = accent,
+                            topLeft = Offset(strokePx / 2f, bodyTop + strokePx / 2f),
+                            size = Size(size.width - strokePx, bodyH - strokePx),
+                            style = Stroke(width = strokePx)
+                        )
+                        val pad = 2.2.dp.toPx()
+                        val maxFillH = (bodyH - pad * 2f).coerceAtLeast(0f)
+                        val fillH = maxFillH * (clamped / 100f)
+                        if (fillH > 0.5f) {
+                            drawRect(
+                                color = accent,
+                                topLeft = Offset(pad, bodyTop + pad + (maxFillH - fillH)),
+                                size = Size(size.width - pad * 2f, fillH)
+                            )
+                        }
+                    }
+
+                    Column(horizontalAlignment = Alignment.End) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (isCharging) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Bolt,
+                                    contentDescription = null,
+                                    tint = CyanBright,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
+                            Text(
+                                text = "$clamped%",
+                                style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMonoFamily),
+                                color = CyberWhite,
+                                maxLines = 1
+                            )
+                        }
+                        if (showStatus) {
+                            Text(
+                                text = statusText,
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                                color = TitaniumSilver,
+                                fontSize = 9.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+
+            BatteryWidgetStyle.COMPACT_TEXT -> {
+                Column(
+                    modifier = Modifier
+                        .background(ObsidianSurface.copy(alpha = 0.86f), RectangleShape)
+                        .border(0.85.dp, accent.copy(alpha = 0.60f), RectangleShape)
+                        .padding(horizontal = 9.dp, vertical = 6.dp),
+                    horizontalAlignment = Alignment.End
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        if (isCharging) {
+                            Icon(
+                                imageVector = Icons.Outlined.Bolt,
+                                contentDescription = null,
+                                tint = CyanBright,
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
+                        Text(
+                            text = "BAT $clamped%",
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontFamily = JetBrainsMonoFamily,
+                                fontSize = 12.sp
+                            ),
+                            color = CyberWhite,
+                            maxLines = 1
+                        )
+                    }
+                    if (showStatus) {
+                        Text(
+                            text = statusText,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
+                            color = accent,
+                            fontSize = 9.sp,
+                            maxLines = 1
+                        )
+                    }
+                }
             }
         }
     }

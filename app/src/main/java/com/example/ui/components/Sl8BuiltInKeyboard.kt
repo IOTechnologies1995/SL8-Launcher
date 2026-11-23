@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -73,6 +75,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -83,17 +86,21 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.example.R
 import com.example.model.KeyboardAccentMode
 import com.example.model.KeyboardFontStyle
 import com.example.model.KeyboardFrostMode
 import com.example.model.KeyboardHapticLevel
 import com.example.model.KeyboardHeightMode
+import com.example.model.KeyboardKeyPressBehavior
 import com.example.model.KeyboardKeyShape
 import com.example.model.KeyboardLayoutMode
 import com.example.model.KeyboardSoundProfile
@@ -104,8 +111,10 @@ import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.Exo2Family
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.JuraClockFamily
+import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.SpaceGroteskFamily
 import com.example.ui.theme.TitaniumSilver
+import kotlin.math.roundToInt
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -404,6 +413,8 @@ fun Sl8BuiltInKeyboard(
     showShiftKey: Boolean = false,
     showSystemSwitch: Boolean = false,
     onSwitchSystemKeyboard: (() -> Unit)? = null,
+    onCycleLayout: (() -> Unit)? = null,
+    onShowImePicker: (() -> Unit)? = null,
     submitLabel: String? = null,
     soundEnabled: Boolean = true,
     onToggleSound: (() -> Unit)? = null,
@@ -420,7 +431,8 @@ fun Sl8BuiltInKeyboard(
     onSuggestionSelected: ((String) -> Unit)? = null,
     soundProfile: KeyboardSoundProfile = KeyboardSoundProfile.CRYSTAL,
     keyShape: KeyboardKeyShape = KeyboardKeyShape.SHARP,
-    layoutMode: KeyboardLayoutMode = KeyboardLayoutMode.QWERTY
+    layoutMode: KeyboardLayoutMode = KeyboardLayoutMode.QWERTY,
+    keyPressBehavior: KeyboardKeyPressBehavior = KeyboardKeyPressBehavior.POPUP_MAGNIFY
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -455,7 +467,11 @@ fun Sl8BuiltInKeyboard(
         KeyboardPage.LETTERS -> layoutRow1.map {
             if (!showShiftKey || isUpper) it else it.lowercase()
         }
-        KeyboardPage.SYMBOLS_1 -> listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
+        KeyboardPage.SYMBOLS_1 -> if (showNumberRow) {
+            listOf("!", "@", "#", "$", "%", "^", "&", "*", "(", ")")
+        } else {
+            listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
+        }
         KeyboardPage.SYMBOLS_2 -> listOf("~", "`", "|", "\\", "/", "^", "=", "<", ">", "°")
     }
 
@@ -504,75 +520,139 @@ fun Sl8BuiltInKeyboard(
     val configuration = LocalConfiguration.current
     val screenWidthDp = configuration.screenWidthDp.dp
     val screenHeightDp = configuration.screenHeightDp.dp
-    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
-        screenWidthDp > screenHeightDp
-    val isNarrowPortrait = !isLandscape && screenWidthDp < 360.dp
+    val density = LocalDensity.current
 
+    // Keep number row presence strictly invariant across LETTERS / SYMBOLS_1 / SYMBOLS_2 so switching ABC <-> ?123 never resizes the keyboard
+    val displayNumberRow = showNumberRow
     val hasSuggestions = suggestionsEnabled && resolvedSuggestions.isNotEmpty() && onSuggestionSelected != null
-    val displayNumberRow = showNumberRow && page == KeyboardPage.LETTERS
 
-    val verticalSpacing = if (isLandscape) 4.dp else 6.dp
-    val keyGap = if (isNarrowPortrait) 3.dp else 4.dp
-    val verticalPadding = if (isLandscape) 4.dp else 8.dp
-    val headerHeight = if (isLandscape) 28.dp else 44.dp
-    val suggestionHeight = if (isLandscape) 26.dp else 36.dp
-    val numberRowCount = if (displayNumberRow) 1 else 0
-    val totalKeyRows = 4 + numberRowCount
+    // Shared multi-touch registry & pressed map hoisted so enlarged key preview popup can render above the clipped panel
+    val keySlots = remember { LinkedHashMap<String, MultiTouchKeySlot>() }
+    val pressedKeyIds = remember { mutableStateMapOf<String, Int>() }
+    var rootBoxCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
-    val portraitBaseKeyHeight = when (heightMode) {
-        KeyboardHeightMode.COMPACT -> 42.dp
-        KeyboardHeightMode.STANDARD -> 47.dp
-        KeyboardHeightMode.TALL -> 53.dp
-    }
-
-    val keyHeight = if (!isLandscape) {
-        if (displayNumberRow && heightMode == KeyboardHeightMode.TALL) 48.dp else portraitBaseKeyHeight
-    } else {
-        val heightFactor = when (heightMode) {
-            KeyboardHeightMode.COMPACT -> 0.90f
-            KeyboardHeightMode.STANDARD -> 1.0f
-            KeyboardHeightMode.TALL -> 1.08f
-        }
-        val maxAllowedTotal = (screenHeightDp * 0.62f * heightFactor).coerceIn(168.dp, 236.dp)
-        val overhead = verticalPadding * 2 +
-            headerHeight +
-            (if (hasSuggestions) suggestionHeight + verticalSpacing else 0.dp) +
-            verticalSpacing * totalKeyRows
-        val computed = (maxAllowedTotal - overhead) / totalKeyRows.toFloat()
-        computed.coerceIn(if (displayNumberRow) 21.dp else 25.dp, 34.dp)
-    }
-
-    val numberKeyHeight = if (isLandscape) {
-        (keyHeight * 0.88f).coerceAtLeast(20.dp)
-    } else {
-        (keyHeight * 0.78f).coerceAtLeast(34.dp)
-    }
-
-    val keyFontSize = if (isLandscape) 13.5f else 15f
-    val actionFontSize = if (isLandscape) 10f else 11f
-    val row2SideInset = when {
-        row2.size >= 10 -> 0.dp
-        isLandscape -> 10.dp
-        isNarrowPortrait -> 8.dp
-        else -> 12.dp
-    }
-    val maxPanelWidth = if (isLandscape) 860.dp else 600.dp
-
-    // Floating Transparent Glass Container (slight margin makes the glass slab visibly float)
-    Box(
+    // Floating Transparent Glass Container with responsive scaling across phones, foldables, and large tablets
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .padding(
-                horizontal = if (isLandscape) 8.dp else 5.dp,
-                vertical = if (isLandscape) 2.dp else 4.dp
-            )
+            .onPlaced { rootBoxCoords = it }
+            .onGloballyPositioned { rootBoxCoords = it }
             .testTag("sl8_builtin_keyboard"),
         contentAlignment = Alignment.BottomCenter
     ) {
-        Column(
+        val containerWidthDp = maxWidth
+        val isExpandedDisplay = containerWidthDp >= 800.dp
+        val isMediumDisplay = containerWidthDp >= 560.dp && !isExpandedDisplay
+        val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
+            (screenWidthDp > screenHeightDp && !isExpandedDisplay)
+        val isCompactLandscape = isLandscape && screenHeightDp < 520.dp
+        val isNarrowPortrait = !isCompactLandscape && containerWidthDp < 360.dp
+
+        val scaleFactor = when {
+            isExpandedDisplay -> 1.28f
+            isMediumDisplay -> 1.14f
+            else -> 1.0f
+        }
+
+        val verticalSpacing = when {
+            isCompactLandscape -> 4.dp
+            isExpandedDisplay -> 8.dp
+            isMediumDisplay -> 7.dp
+            else -> 6.dp
+        }
+        val keyGap = when {
+            isNarrowPortrait -> 3.dp
+            isExpandedDisplay -> 6.dp
+            isMediumDisplay -> 5.dp
+            else -> 4.dp
+        }
+        val verticalPadding = when {
+            isCompactLandscape -> 4.dp
+            isExpandedDisplay -> 10.dp
+            else -> 8.dp
+        }
+        val headerHeight = when {
+            isCompactLandscape -> 28.dp
+            isExpandedDisplay -> 48.dp
+            else -> 44.dp
+        }
+        val suggestionHeight = when {
+            isCompactLandscape -> 26.dp
+            isExpandedDisplay -> 42.dp
+            else -> 36.dp
+        }
+        val numberRowCount = if (displayNumberRow) 1 else 0
+        val totalKeyRows = 4 + numberRowCount
+
+        val portraitBaseKeyHeight = when (heightMode) {
+            KeyboardHeightMode.COMPACT -> 42.dp * scaleFactor
+            KeyboardHeightMode.STANDARD -> 47.dp * scaleFactor
+            KeyboardHeightMode.TALL -> 53.dp * scaleFactor
+        }
+
+        val keyHeight = if (!isCompactLandscape) {
+            val baseH = if (displayNumberRow && heightMode == KeyboardHeightMode.TALL) {
+                48.dp * scaleFactor
+            } else {
+                portraitBaseKeyHeight
+            }
+            baseH.coerceIn(40.dp, 72.dp)
+        } else {
+            val heightFactor = when (heightMode) {
+                KeyboardHeightMode.COMPACT -> 0.90f
+                KeyboardHeightMode.STANDARD -> 1.0f
+                KeyboardHeightMode.TALL -> 1.08f
+            }
+            val maxAllowedTotal = (screenHeightDp * 0.62f * heightFactor).coerceIn(168.dp, 244.dp)
+            val overhead = verticalPadding * 2 +
+                headerHeight +
+                (if (hasSuggestions) suggestionHeight + verticalSpacing else 0.dp) +
+                verticalSpacing * totalKeyRows
+            val computed = (maxAllowedTotal - overhead) / totalKeyRows.toFloat()
+            computed.coerceIn(if (displayNumberRow) 21.dp else 25.dp, 36.dp)
+        }
+
+        val numberKeyHeight = if (isCompactLandscape) {
+            (keyHeight * 0.88f).coerceAtLeast(20.dp)
+        } else {
+            (keyHeight * 0.80f).coerceAtLeast(34.dp)
+        }
+
+        val keyFontSize = if (isCompactLandscape) 13.5f else 15f * scaleFactor
+        val actionFontSize = if (isCompactLandscape) 10f else 11f * scaleFactor
+        val headerIconSize = when {
+            isCompactLandscape -> 16.dp
+            isExpandedDisplay -> 22.dp
+            else -> 18.dp
+        }
+        val row2SideInset = when {
+            row2.size >= 10 -> 0.dp
+            isCompactLandscape -> 10.dp
+            isNarrowPortrait -> 8.dp
+            isExpandedDisplay -> 18.dp
+            else -> 12.dp
+        }
+        val maxPanelWidth = when {
+            isExpandedDisplay -> (containerWidthDp * 0.95f).coerceIn(760.dp, 1140.dp)
+            isMediumDisplay -> (containerWidthDp * 0.96f).coerceIn(540.dp, 820.dp)
+            isLandscape -> 860.dp
+            else -> 600.dp
+        }
+
+        Box(
             modifier = Modifier
-                .widthIn(max = maxPanelWidth)
                 .fillMaxWidth()
+                .padding(
+                    horizontal = if (isCompactLandscape) 8.dp else if (isExpandedDisplay) 12.dp else 5.dp,
+                    vertical = if (isCompactLandscape) 2.dp else 4.dp
+                ),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = maxPanelWidth)
+                    .fillMaxWidth()
+                    .testTag("keyboard_panel_container")
                 .then(
                     if (isLandscape) {
                         Modifier.windowInsetsPadding(
@@ -626,14 +706,16 @@ fun Sl8BuiltInKeyboard(
                         text = if (isVoiceListening) {
                             stringResource(R.string.keyboard_voice_listening)
                         } else {
-                            "${stringResource(R.string.keyboard_brand_header)} · ${layoutMode.regionTag}"
+                            stringResource(R.string.keyboard_brand_header)
                         },
                         style = MaterialTheme.typography.labelSmall,
                         fontFamily = palette.fontFamily,
                         color = if (isVoiceListening) palette.accentColor else CyberWhite.copy(alpha = 0.88f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .testTag("keyboard_brand_label")
                     )
                     if (matchCount != null && !isVoiceListening) {
                         Text(
@@ -647,7 +729,11 @@ fun Sl8BuiltInKeyboard(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val iconBtnWidth = if (isNarrowPortrait) 38.dp else 42.dp
+                    val iconBtnWidth = when {
+                        isNarrowPortrait -> 38.dp
+                        isExpandedDisplay -> 48.dp
+                        else -> 42.dp
+                    }
                     if (onVoiceClick != null) {
                         IconButton(
                             onClick = {
@@ -663,7 +749,7 @@ fun Sl8BuiltInKeyboard(
                                 imageVector = Icons.Outlined.Mic,
                                 contentDescription = stringResource(R.string.cd_keyboard_voice),
                                 tint = if (isVoiceListening) palette.brightAccentColor else palette.accentColor,
-                                modifier = Modifier.size(if (isLandscape) 16.dp else 18.dp)
+                                modifier = Modifier.size(headerIconSize)
                             )
                         }
                     }
@@ -683,7 +769,7 @@ fun Sl8BuiltInKeyboard(
                                 imageVector = Icons.Outlined.Tune,
                                 contentDescription = stringResource(R.string.cd_keyboard_settings_button),
                                 tint = CyberWhite.copy(alpha = 0.88f),
-                                modifier = Modifier.size(if (isLandscape) 16.dp else 18.dp)
+                                modifier = Modifier.size(headerIconSize)
                             )
                         }
                     }
@@ -714,27 +800,46 @@ fun Sl8BuiltInKeyboard(
                                     if (soundEnabled) R.string.cd_keyboard_sound_on else R.string.cd_keyboard_sound_off
                                 ),
                                 tint = if (soundEnabled) palette.accentColor else TitaniumSilver.copy(alpha = 0.65f),
-                                modifier = Modifier.size(if (isLandscape) 16.dp else 18.dp)
+                                modifier = Modifier.size(headerIconSize)
                             )
                         }
                     }
 
-                    if (showSystemSwitch && onSwitchSystemKeyboard != null) {
-                        IconButton(
-                            onClick = {
-                                fireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_ACTION)
-                                onSwitchSystemKeyboard()
-                            },
+                    if (onCycleLayout != null || (showSystemSwitch && (onShowImePicker != null || onSwitchSystemKeyboard != null))) {
+                        var globePressed by remember { mutableStateOf(false) }
+                        val globeDesc = stringResource(R.string.cd_keyboard_switch_ime)
+                        Box(
                             modifier = Modifier
                                 .width(iconBtnWidth)
                                 .height(headerHeight)
-                                .testTag("keyboard_switch_ime_button")
+                                .semantics { contentDescription = globeDesc }
+                                .sl8FastActionTouch(
+                                    onPressedChange = { globePressed = it },
+                                    onDownFeedback = {
+                                        fireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_ACTION)
+                                    },
+                                    onTrigger = {
+                                        if (onCycleLayout != null) {
+                                            onCycleLayout()
+                                        } else {
+                                            (onShowImePicker ?: onSwitchSystemKeyboard)?.invoke()
+                                        }
+                                    },
+                                    onLongPressTrigger = (onShowImePicker ?: onSwitchSystemKeyboard)?.let { picker ->
+                                        {
+                                            fireFeedback(Sl8KeySound.RETURN, Sl8HapticStrength.KEY_ACTION)
+                                            picker()
+                                        }
+                                    }
+                                )
+                                .testTag("keyboard_switch_ime_button"),
+                            contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Language,
-                                contentDescription = stringResource(R.string.cd_keyboard_switch_ime),
-                                tint = TitaniumSilver,
-                                modifier = Modifier.size(if (isLandscape) 16.dp else 18.dp)
+                                contentDescription = null,
+                                tint = if (globePressed) palette.brightAccentColor else TitaniumSilver,
+                                modifier = Modifier.size(headerIconSize)
                             )
                         }
                     }
@@ -753,7 +858,7 @@ fun Sl8BuiltInKeyboard(
                             imageVector = Icons.Outlined.KeyboardHide,
                             contentDescription = stringResource(R.string.cd_keyboard_hide),
                             tint = CyberWhite,
-                            modifier = Modifier.size(if (isLandscape) 16.dp else 18.dp)
+                            modifier = Modifier.size(headerIconSize)
                         )
                     }
                 }
@@ -789,8 +894,6 @@ fun Sl8BuiltInKeyboard(
 
             // Unified Multi-Finger Simultaneous Touch Engine for Number Row + Rows 1, 2, 3
             val canSwipeLetters = swipeEnabled && page == KeyboardPage.LETTERS && onSwipeWord != null
-            val keySlots = remember { LinkedHashMap<String, MultiTouchKeySlot>() }
-            val pressedKeyIds = remember { mutableStateMapOf<String, Int>() }
             val swipeTrailPoints = remember { mutableStateListOf<Offset>() }
             var surfaceCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
@@ -1081,10 +1184,11 @@ fun Sl8BuiltInKeyboard(
                                 Sl8MultiTouchKeyCap(
                                     label = digit,
                                     keyHeight = numberKeyHeight,
-                                    fontSizeSp = if (isLandscape) 12f else 13.5f,
+                                    fontSizeSp = if (isCompactLandscape) 12f else 13.5f * scaleFactor,
                                     keyShape = keyShape,
                                     palette = palette,
                                     isPressed = (pressedKeyIds[slotId] ?: 0) > 0,
+                                    keyPressBehavior = keyPressBehavior,
                                     isActionStyle = true,
                                     onAccessibleClick = {
                                         fireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_TAP)
@@ -1139,6 +1243,7 @@ fun Sl8BuiltInKeyboard(
                                 keyShape = keyShape,
                                 palette = palette,
                                 isPressed = (pressedKeyIds[slotId] ?: 0) > 0,
+                                keyPressBehavior = keyPressBehavior,
                                 onAccessibleClick = {
                                     fireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_TAP)
                                     emitChar(key)
@@ -1188,6 +1293,7 @@ fun Sl8BuiltInKeyboard(
                                 keyShape = keyShape,
                                 palette = palette,
                                 isPressed = (pressedKeyIds[slotId] ?: 0) > 0,
+                                keyPressBehavior = keyPressBehavior,
                                 onAccessibleClick = {
                                     fireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_TAP)
                                     emitChar(key)
@@ -1315,6 +1421,7 @@ fun Sl8BuiltInKeyboard(
                                 keyShape = keyShape,
                                 palette = palette,
                                 isPressed = (pressedKeyIds[slotId] ?: 0) > 0,
+                                keyPressBehavior = keyPressBehavior,
                                 onAccessibleClick = {
                                     fireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_TAP)
                                     emitChar(key)
@@ -1393,9 +1500,10 @@ fun Sl8BuiltInKeyboard(
                 Sl8FastActionKeyCap(
                     label = ",",
                     keyHeight = keyHeight,
-                    fontSizeSp = if (isLandscape) 15f else 17f,
+                    fontSizeSp = if (isCompactLandscape) 15f else 17f * scaleFactor,
                     keyShape = keyShape,
                     palette = palette,
+                    keyPressBehavior = keyPressBehavior,
                     isActionStyle = true,
                     onDownFeedback = {
                         fireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_TAP)
@@ -1426,9 +1534,10 @@ fun Sl8BuiltInKeyboard(
                 Sl8FastActionKeyCap(
                     label = ".",
                     keyHeight = keyHeight,
-                    fontSizeSp = if (isLandscape) 15f else 17f,
+                    fontSizeSp = if (isCompactLandscape) 15f else 17f * scaleFactor,
                     keyShape = keyShape,
                     palette = palette,
+                    keyPressBehavior = keyPressBehavior,
                     isActionStyle = true,
                     onDownFeedback = {
                         fireFeedback(Sl8KeySound.STANDARD, Sl8HapticStrength.KEY_TAP)
@@ -1454,6 +1563,71 @@ fun Sl8BuiltInKeyboard(
                         .weight(1.6f)
                         .testTag("key_submit")
                 )
+            }
+        }
+        }
+
+        // Floating Enlarged Key Press Preview Overlay (when POPUP_MAGNIFY behavior is active)
+        if (keyPressBehavior == KeyboardKeyPressBehavior.POPUP_MAGNIFY && pressedKeyIds.isNotEmpty()) {
+            val rootCoords = rootBoxCoords?.takeIf { it.isAttached }
+            if (rootCoords != null) {
+                val rootWidthPx = rootCoords.size.width.toFloat()
+                val minPopupWPx = with(density) { (56.dp * scaleFactor).toPx() }
+                val minPopupHPx = with(density) { (60.dp * scaleFactor).toPx() }
+                val gapAbovePx = with(density) { 6.dp.toPx() }
+                val edgePadPx = with(density) { 4.dp.toPx() }
+
+                pressedKeyIds.entries
+                    .filter { it.value > 0 }
+                    .forEach { (slotId, _) ->
+                        val slot = keySlots[slotId] ?: return@forEach
+                        val childCoords = slot.coords?.takeIf { it.isAttached } ?: return@forEach
+                        val rect = runCatching {
+                            rootCoords.localBoundingBoxOf(childCoords, clipBounds = false)
+                        }.getOrNull() ?: return@forEach
+
+                        val popupWPx = (rect.width * 1.48f).coerceAtLeast(minPopupWPx)
+                        val popupHPx = (rect.height * 1.38f).coerceAtLeast(minPopupHPx)
+                        val rawX = rect.center.x - popupWPx / 2f
+                        val clampedX = rawX.coerceIn(edgePadPx, (rootWidthPx - popupWPx - edgePadPx).coerceAtLeast(edgePadPx))
+                        val clampedY = (rect.top - popupHPx - gapAbovePx).coerceAtLeast(edgePadPx)
+
+                        val popupWDp = with(density) { popupWPx.toDp() }
+                        val popupHDp = with(density) { popupHPx.toDp() }
+
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .offset { IntOffset(clampedX.roundToInt(), clampedY.roundToInt()) }
+                                .zIndex(20f)
+                                .size(width = popupWDp, height = popupHDp)
+                                .sl8KeySurface(
+                                    keyShape = keyShape,
+                                    backgroundColor = ObsidianVoid.copy(alpha = 0.96f),
+                                    borderWidth = 1.6.dp,
+                                    borderColor = palette.brightAccentColor
+                                )
+                                .testTag("key_press_preview_popup"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .fillMaxWidth()
+                                    .height(2.5.dp)
+                                    .background(palette.accentColor)
+                            )
+                            Text(
+                                text = slot.label,
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontFamily = palette.fontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = (keyFontSize * 1.75f).sp,
+                                color = palette.brightAccentColor,
+                                maxLines = 1
+                            )
+                        }
+                    }
             }
         }
     }
@@ -1566,14 +1740,27 @@ private fun Sl8MultiTouchKeyCap(
     isPressed: Boolean,
     onAccessibleClick: () -> Unit,
     modifier: Modifier = Modifier,
+    keyPressBehavior: KeyboardKeyPressBehavior = KeyboardKeyPressBehavior.POPUP_MAGNIFY,
     isActionStyle: Boolean = false
 ) {
     val bgColor = when {
+        isPressed && keyPressBehavior == KeyboardKeyPressBehavior.HIGH_CONTRAST -> CyberWhite
+        isPressed && keyPressBehavior == KeyboardKeyPressBehavior.SUBTLE -> if (isActionStyle) palette.actionKeyBg else palette.keyBg
         isPressed -> palette.pressedBg
         isActionStyle -> palette.actionKeyBg
         else -> palette.keyBg
     }
     val borderColor = if (isPressed) palette.accentColor else palette.keyBorder
+    val borderWidth = when {
+        isPressed && keyPressBehavior == KeyboardKeyPressBehavior.SUBTLE -> 1.35.dp
+        isPressed -> 1.25.dp
+        else -> 0.75.dp
+    }
+    val labelColor = when {
+        isPressed && keyPressBehavior == KeyboardKeyPressBehavior.HIGH_CONTRAST -> ObsidianVoid
+        isPressed -> palette.brightAccentColor
+        else -> CyberWhite
+    }
 
     Box(
         modifier = modifier
@@ -1581,7 +1768,7 @@ private fun Sl8MultiTouchKeyCap(
             .sl8KeySurface(
                 keyShape = keyShape,
                 backgroundColor = bgColor,
-                borderWidth = if (isPressed) 1.2.dp else 0.75.dp,
+                borderWidth = borderWidth,
                 borderColor = borderColor
             )
             .semantics {
@@ -1598,7 +1785,7 @@ private fun Sl8MultiTouchKeyCap(
             style = MaterialTheme.typography.titleMedium,
             fontFamily = palette.fontFamily,
             fontSize = fontSizeSp.sp,
-            color = if (isPressed) palette.brightAccentColor else CyberWhite
+            color = labelColor
         )
     }
 }
@@ -1613,15 +1800,23 @@ private fun Sl8FastActionKeyCap(
     onDownFeedback: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    keyPressBehavior: KeyboardKeyPressBehavior = KeyboardKeyPressBehavior.POPUP_MAGNIFY,
     isActionStyle: Boolean = false
 ) {
     var isPressed by remember { mutableStateOf(false) }
     val bgColor = when {
+        isPressed && keyPressBehavior == KeyboardKeyPressBehavior.HIGH_CONTRAST -> CyberWhite
+        isPressed && keyPressBehavior == KeyboardKeyPressBehavior.SUBTLE -> if (isActionStyle) palette.actionKeyBg else palette.keyBg
         isPressed -> palette.pressedBg
         isActionStyle -> palette.actionKeyBg
         else -> palette.keyBg
     }
     val borderColor = if (isPressed) palette.accentColor else palette.keyBorder
+    val labelColor = when {
+        isPressed && keyPressBehavior == KeyboardKeyPressBehavior.HIGH_CONTRAST -> ObsidianVoid
+        isPressed -> palette.brightAccentColor
+        else -> CyberWhite
+    }
 
     Box(
         modifier = modifier
@@ -1629,7 +1824,7 @@ private fun Sl8FastActionKeyCap(
             .sl8KeySurface(
                 keyShape = keyShape,
                 backgroundColor = bgColor,
-                borderWidth = if (isPressed) 1.2.dp else 0.75.dp,
+                borderWidth = if (isPressed) 1.25.dp else 0.75.dp,
                 borderColor = borderColor
             )
             .sl8FastActionTouch(
@@ -1644,7 +1839,7 @@ private fun Sl8FastActionKeyCap(
             style = MaterialTheme.typography.titleMedium,
             fontFamily = palette.fontFamily,
             fontSize = fontSizeSp.sp,
-            color = if (isPressed) palette.brightAccentColor else CyberWhite
+            color = labelColor
         )
     }
 }

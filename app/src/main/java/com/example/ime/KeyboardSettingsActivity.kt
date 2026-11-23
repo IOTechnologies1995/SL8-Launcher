@@ -114,6 +114,12 @@ class KeyboardSettingsActivity : ComponentActivity() {
                         onKeyboardSpellCheckEnabledChange = { enabled ->
                             lifecycleScope.launch { prefsRepository.setKeyboardSpellCheckEnabled(enabled) }
                         },
+                        onKeyboardKeyPressBehaviorChange = { behavior ->
+                            lifecycleScope.launch { prefsRepository.setKeyboardKeyPressBehavior(behavior) }
+                        },
+                        onKeyboardEnterKeyModeChange = { mode ->
+                            lifecycleScope.launch { prefsRepository.setKeyboardEnterKeyMode(mode) }
+                        },
                         onClose = { finish() },
                         modifier = Modifier.widthIn(max = 680.dp)
                     )

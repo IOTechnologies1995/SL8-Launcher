@@ -229,6 +229,39 @@ class AppRepository(private val context: Context) {
         }
     }
 
+    fun canUninstallApp(packageName: String): Boolean {
+        if (packageName.isBlank() || packageName == context.packageName) return false
+        return runCatching {
+            val appInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getApplicationInfo(
+                    packageName,
+                    PackageManager.ApplicationInfoFlags.of(0L)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getApplicationInfo(packageName, 0)
+            }
+            val isSystem = (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+            val isUpdatedSystem = (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+            !isSystem || isUpdatedSystem
+        }.getOrDefault(true)
+    }
+
+    fun uninstallApp(packageName: String): Boolean {
+        if (!canUninstallApp(packageName)) return false
+        return runCatching {
+            val intent = Intent(Intent.ACTION_DELETE).apply {
+                data = Uri.fromParts("package", packageName, null)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        }.getOrElse {
+            openAppInfo(packageName)
+            false
+        }
+    }
+
     fun openDefaultLauncherSettings() {
         runCatching {
             val intent = Intent(Settings.ACTION_HOME_SETTINGS).apply {

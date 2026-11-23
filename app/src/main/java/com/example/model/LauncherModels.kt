@@ -90,12 +90,50 @@ enum class KeyboardLayoutMode(
     DVORAK("DVORAK", "ERGO")
 }
 
+enum class KeyboardKeyPressBehavior(
+    val shortLabel: String,
+    val description: String
+) {
+    POPUP_MAGNIFY("Key Preview", "Enlarged floating keycap above pressed key"),
+    GLOW_HIGHLIGHT("Cyber Glow", "Instant electric accent highlight on key"),
+    HIGH_CONTRAST("Invert Flash", "Crisp high-contrast white/black flash"),
+    SUBTLE("Minimal", "Understated cyber border pulse on press")
+}
+
+enum class KeyboardEnterKeyMode(
+    val shortLabel: String
+) {
+    SMART_AUTO("Smart Auto"),
+    ALWAYS_NEWLINE("Always New Line")
+}
+
+enum class BatteryWidgetStyle(
+    val shortLabel: String
+) {
+    GAUGE_BAR("Gauge Bar"),
+    CYBER_CELL("Cyber Cell"),
+    COMPACT_TEXT("Minimal %")
+}
+
 enum class Sl8WallpaperPreset {
     OBSIDIAN_HORIZON,
     CYBER_GRID,
     ORBITAL_VOID,
     MONOLITH_MESH,
-    CUSTOM
+    ANIM_PULSE_GRID,
+    ANIM_DATA_MATRIX,
+    ANIM_ORBITAL_RADAR,
+    ANIM_NEURAL_WAVE,
+    CUSTOM;
+
+    val isAnimated: Boolean
+        get() = when (this) {
+            ANIM_PULSE_GRID,
+            ANIM_DATA_MATRIX,
+            ANIM_ORBITAL_RADAR,
+            ANIM_NEURAL_WAVE -> true
+            else -> false
+        }
 }
 
 data class Sl8AppFolder(
@@ -185,6 +223,8 @@ data class LauncherPreferences(
     val keyboardSoundProfile: KeyboardSoundProfile = KeyboardSoundProfile.CRYSTAL,
     val keyboardKeyShape: KeyboardKeyShape = KeyboardKeyShape.SHARP,
     val keyboardLayoutMode: KeyboardLayoutMode = KeyboardLayoutMode.QWERTY,
+    val keyboardKeyPressBehavior: KeyboardKeyPressBehavior = KeyboardKeyPressBehavior.POPUP_MAGNIFY,
+    val keyboardEnterKeyMode: KeyboardEnterKeyMode = KeyboardEnterKeyMode.SMART_AUTO,
     val keyboardShowNumberRow: Boolean = false,
     val keyboardSuggestionsEnabled: Boolean = true,
     val keyboardSpellCheckEnabled: Boolean = true,
@@ -200,6 +240,9 @@ data class LauncherPreferences(
     val weatherCode: Int? = null,
     val weatherIsDay: Boolean = true,
     val weatherLastUpdatedMs: Long = 0L,
+    val batteryWidgetEnabled: Boolean = true,
+    val batteryWidgetStyle: BatteryWidgetStyle = BatteryWidgetStyle.GAUGE_BAR,
+    val batteryWidgetShowStatus: Boolean = true,
     val clockFontStyle: ClockFontStyle = ClockFontStyle.JURA,
     val clockToneMode: ClockToneMode = ClockToneMode.SILVER,
     val clockScaleMode: ClockScaleMode = ClockScaleMode.STANDARD,

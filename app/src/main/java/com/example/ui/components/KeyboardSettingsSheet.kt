@@ -48,10 +48,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.model.KeyboardAccentMode
+import com.example.model.KeyboardEnterKeyMode
 import com.example.model.KeyboardFontStyle
 import com.example.model.KeyboardFrostMode
 import com.example.model.KeyboardHapticLevel
 import com.example.model.KeyboardHeightMode
+import com.example.model.KeyboardKeyPressBehavior
 import com.example.model.KeyboardKeyShape
 import com.example.model.KeyboardLayoutMode
 import com.example.model.KeyboardSoundProfile
@@ -84,6 +86,8 @@ fun KeyboardSettingsSheet(
     onKeyboardSwipeEnabledChange: (Boolean) -> Unit,
     onKeyboardSuggestionsEnabledChange: (Boolean) -> Unit,
     onKeyboardSpellCheckEnabledChange: (Boolean) -> Unit,
+    onKeyboardKeyPressBehaviorChange: (KeyboardKeyPressBehavior) -> Unit = {},
+    onKeyboardEnterKeyModeChange: (KeyboardEnterKeyMode) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -115,6 +119,8 @@ fun KeyboardSettingsSheet(
             onKeyboardSwipeEnabledChange = onKeyboardSwipeEnabledChange,
             onKeyboardSuggestionsEnabledChange = onKeyboardSuggestionsEnabledChange,
             onKeyboardSpellCheckEnabledChange = onKeyboardSpellCheckEnabledChange,
+            onKeyboardKeyPressBehaviorChange = onKeyboardKeyPressBehaviorChange,
+            onKeyboardEnterKeyModeChange = onKeyboardEnterKeyModeChange,
             onClose = onDismiss,
             modifier = Modifier.navigationBarsPadding()
         )
@@ -146,7 +152,9 @@ fun KeyboardSettingsContent(
     onKeyboardSuggestionsEnabledChange: (Boolean) -> Unit,
     onKeyboardSpellCheckEnabledChange: (Boolean) -> Unit,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onKeyboardKeyPressBehaviorChange: (KeyboardKeyPressBehavior) -> Unit = {},
+    onKeyboardEnterKeyModeChange: (KeyboardEnterKeyMode) -> Unit = {}
 ) {
     val previewContext = LocalContext.current
     val soundEngine = remember(previewContext) { Sl8CrystalSoundEngine.getInstance(previewContext) }
@@ -461,6 +469,53 @@ fun KeyboardSettingsContent(
 
             HorizontalDivider(color = HairlineSilver.copy(alpha = 0.55f), thickness = 0.75.dp)
 
+            SettingSubGroupLabel(stringResource(R.string.settings_keyboard_key_press_behavior))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Sl8OptionPill(
+                    label = "PREVIEW",
+                    selected = preferences.keyboardKeyPressBehavior == KeyboardKeyPressBehavior.POPUP_MAGNIFY,
+                    onClick = { onKeyboardKeyPressBehaviorChange(KeyboardKeyPressBehavior.POPUP_MAGNIFY) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("kb_press_popup_pill")
+                )
+                Sl8OptionPill(
+                    label = "GLOW",
+                    selected = preferences.keyboardKeyPressBehavior == KeyboardKeyPressBehavior.GLOW_HIGHLIGHT,
+                    onClick = { onKeyboardKeyPressBehaviorChange(KeyboardKeyPressBehavior.GLOW_HIGHLIGHT) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("kb_press_glow_pill")
+                )
+                Sl8OptionPill(
+                    label = "INVERT",
+                    selected = preferences.keyboardKeyPressBehavior == KeyboardKeyPressBehavior.HIGH_CONTRAST,
+                    onClick = { onKeyboardKeyPressBehaviorChange(KeyboardKeyPressBehavior.HIGH_CONTRAST) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("kb_press_invert_pill")
+                )
+                Sl8OptionPill(
+                    label = "MINIMAL",
+                    selected = preferences.keyboardKeyPressBehavior == KeyboardKeyPressBehavior.SUBTLE,
+                    onClick = { onKeyboardKeyPressBehaviorChange(KeyboardKeyPressBehavior.SUBTLE) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("kb_press_subtle_pill")
+                )
+            }
+            Text(
+                text = preferences.keyboardKeyPressBehavior.description,
+                style = MaterialTheme.typography.labelSmall,
+                color = TitaniumSilver,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+
+            HorizontalDivider(color = HairlineSilver.copy(alpha = 0.55f), thickness = 0.75.dp)
+
             SheetSwitchRow(
                 label = stringResource(R.string.settings_keyboard_number_row),
                 checked = preferences.keyboardShowNumberRow,
@@ -607,6 +662,31 @@ fun KeyboardSettingsContent(
 
             HorizontalDivider(color = HairlineSilver.copy(alpha = 0.55f), thickness = 0.75.dp)
 
+            SettingSubGroupLabel(stringResource(R.string.settings_keyboard_enter_mode))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Sl8OptionPill(
+                    label = "SMART AUTO",
+                    selected = preferences.keyboardEnterKeyMode == KeyboardEnterKeyMode.SMART_AUTO,
+                    onClick = { onKeyboardEnterKeyModeChange(KeyboardEnterKeyMode.SMART_AUTO) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("kb_enter_smart_pill")
+                )
+                Sl8OptionPill(
+                    label = "ALWAYS NEW LINE",
+                    selected = preferences.keyboardEnterKeyMode == KeyboardEnterKeyMode.ALWAYS_NEWLINE,
+                    onClick = { onKeyboardEnterKeyModeChange(KeyboardEnterKeyMode.ALWAYS_NEWLINE) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("kb_enter_newline_pill")
+                )
+            }
+
+            HorizontalDivider(color = HairlineSilver.copy(alpha = 0.55f), thickness = 0.75.dp)
+
             val imeLabel = when {
                 isImeDefault -> stringResource(R.string.settings_system_keyboard)
                 isImeEnabled -> stringResource(R.string.settings_select_ime)
@@ -680,7 +760,7 @@ private fun KeyboardLivePreviewBox(preferences: LauncherPreferences) {
                 color = palette.accentColor
             )
             Text(
-                text = "${preferences.keyboardFrostMode.name} • ${preferences.keyboardSoundProfile.name}",
+                text = "${preferences.keyboardKeyPressBehavior.shortLabel.uppercase()} • ${preferences.keyboardFrostMode.name}",
                 fontFamily = palette.fontFamily,
                 fontSize = 9.5.sp,
                 color = TitaniumSilver
