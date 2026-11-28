@@ -13,6 +13,7 @@ import com.example.data.TelemetryMonitor
 import com.example.data.WeatherRepository
 import com.example.model.AppIconOverride
 import com.example.model.BatteryWidgetStyle
+import com.example.model.ChargingAnimationStyle
 import com.example.model.ClockFontStyle
 import com.example.model.ClockScaleMode
 import com.example.model.ClockToneMode
@@ -80,7 +81,8 @@ class LauncherViewModel(
         val openFolderId: String? = null,
         val folderAssignTargetApp: InstalledApp? = null,
         val folderAddAppTargetId: String? = null,
-        val isWidgetPickerOpen: Boolean = false
+        val isWidgetPickerOpen: Boolean = false,
+        val showChargingAnimation: Boolean = false
     )
 
     private val interactionState = MutableStateFlow(
@@ -92,6 +94,25 @@ class LauncherViewModel(
     )
 
     private var launchJob: Job? = null
+    private var chargingDismissJob: Job? = null
+    private var previousPluggedIn: Boolean? = null
+
+    init {
+        viewModelScope.launch {
+            telemetryMonitor.observeTelemetry().collect { telemetry ->
+                val wasPlugged = previousPluggedIn
+                previousPluggedIn = telemetry.isPluggedIn
+                if (wasPlugged == false && telemetry.isPluggedIn) {
+                    val prefs = prefsRepository.preferencesFlow.first()
+                    if (prefs.chargingAnimationEnabled) {
+                        triggerChargingAnimation(isPreview = false)
+                    }
+                } else if (wasPlugged == true && !telemetry.isPluggedIn) {
+                    dismissChargingAnimation()
+                }
+            }
+        }
+    }
 
     val uiState: StateFlow<LauncherUiState> = combine(
         appRepository.observeInstalledApps(),
@@ -165,7 +186,8 @@ class LauncherViewModel(
             openFolderId = ui.openFolderId,
             folderAssignTargetApp = ui.folderAssignTargetApp,
             folderAddAppTargetId = ui.folderAddAppTargetId,
-            isWidgetPickerOpen = ui.isWidgetPickerOpen
+            isWidgetPickerOpen = ui.isWidgetPickerOpen,
+            showChargingAnimation = ui.showChargingAnimation
         )
     }.stateIn(
         scope = viewModelScope,
@@ -639,6 +661,64 @@ class LauncherViewModel(
 
     fun setKeyboardSwipeEnabled(enabled: Boolean) {
         viewModelScope.launch { prefsRepository.setKeyboardSwipeEnabled(enabled) }
+    }
+
+    fun setKeyboardPrecisionTyping(enabled: Boolean) {
+        viewModelScope.launch { prefsRepository.setKeyboardPrecisionTyping(enabled) }
+    }
+
+    fun addCustomDictionaryWord(word: String) {
+        viewModelScope.launch { prefsRepository.addCustomDictionaryWord(word) }
+    }
+
+    fun removeCustomDictionaryWord(word: String) {
+        viewModelScope.launch { prefsRepository.removeCustomDictionaryWord(word) }
+    }
+
+    fun clearCustomDictionary() {
+        viewModelScope.launch { prefsRepository.clearCustomDictionary() }
+    }
+
+    // --- Custom Charging Animation ---
+
+    fun setChargingAnimationEnabled(enabled: Boolean) {
+        viewModelScope.launch { prefsRepository.setChargingAnimationEnabled(enabled) }
+        if (!enabled) {
+            dismissChargingAnimation()
+        }
+    }
+
+    fun setChargingAnimationStyle(style: ChargingAnimationStyle) {
+        viewModelScope.launch { prefsRepository.setChargingAnimationStyle(style) }
+    }
+
+    fun setChargingAnimationDurationSec(durationSec: Int) {
+        viewModelScope.launch { prefsRepository.setChargingAnimationDurationSec(durationSec) }
+    }
+
+    fun triggerChargingAnimation(isPreview: Boolean = false) {
+        chargingDismissJob?.cancel()
+        interactionState.value = interactionState.value.copy(
+            showChargingAnimation = true,
+            isSettingsOpen = if (isPreview) false else interactionState.value.isSettingsOpen,
+            isKeyboardSettingsOpen = if (isPreview) false else interactionState.value.isKeyboardSettingsOpen
+        )
+        chargingDismissJob = viewModelScope.launch {
+            val prefs = prefsRepository.preferencesFlow.first()
+            val durationSec = prefs.chargingAnimationDurationSec
+            if (durationSec > 0) {
+                delay(durationSec * 1000L)
+                interactionState.value = interactionState.value.copy(showChargingAnimation = false)
+            }
+        }
+    }
+
+    fun dismissChargingAnimation() {
+        chargingDismissJob?.cancel()
+        chargingDismissJob = null
+        if (interactionState.value.showChargingAnimation) {
+            interactionState.value = interactionState.value.copy(showChargingAnimation = false)
+        }
     }
 
     // --- App Folders Management (including Drag-and-Drop Creation & Merging) ---

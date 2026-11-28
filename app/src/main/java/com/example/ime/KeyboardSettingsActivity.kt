@@ -120,6 +120,18 @@ class KeyboardSettingsActivity : ComponentActivity() {
                         onKeyboardEnterKeyModeChange = { mode ->
                             lifecycleScope.launch { prefsRepository.setKeyboardEnterKeyMode(mode) }
                         },
+                        onKeyboardPrecisionTypingChange = { enabled ->
+                            lifecycleScope.launch { prefsRepository.setKeyboardPrecisionTyping(enabled) }
+                        },
+                        onAddCustomDictionaryWord = { word ->
+                            lifecycleScope.launch { prefsRepository.addCustomDictionaryWord(word) }
+                        },
+                        onRemoveCustomDictionaryWord = { word ->
+                            lifecycleScope.launch { prefsRepository.removeCustomDictionaryWord(word) }
+                        },
+                        onClearCustomDictionary = {
+                            lifecycleScope.launch { prefsRepository.clearCustomDictionary() }
+                        },
                         onClose = { finish() },
                         modifier = Modifier.widthIn(max = 680.dp)
                     )

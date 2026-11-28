@@ -18,7 +18,7 @@
     <string name="drawer_empty_title">No matching apps</string>
     <string name="drawer_empty_subtitle">Clear filter to view all installed apps</string>
     <string name="home_empty_title">Workspace Ready</string>
-    <string name="home_empty_subtitle">Swipe up for all apps, swipe down for notifications, or hold to customize</string>
+    <string name="home_empty_subtitle">Swipe from right for all apps, swipe down for notifications, or hold to customize</string>
     <string name="drag_hint_create_folder">DROP ON APP TO CREATE FOLDER</string>
     <string name="drag_hint_add_folder">DROP TO ADD TO FOLDER</string>
     <string name="drag_hint_release_options">DRAG ONTO AN APP TO GROUP • RELEASE IN PLACE FOR OPTIONS</string>
@@ -28,8 +28,9 @@
     <string name="home_settings_subtitle">Press &amp; hold home screen anytime to configure</string>
     <string name="home_section_clock_weather">01 // CLOCK, WEATHER &amp; BATTERY</string>
     <string name="home_section_wallpaper">02 // WALLPAPER BACKDROP</string>
-    <string name="home_section_icons_grid">03 // ICONS &amp; GRID MATRIX</string>
-    <string name="home_section_workspace">04 // WIDGETS, FOLDERS &amp; SYSTEM</string>
+    <string name="home_section_charging">03 // CHARGING ANIMATION</string>
+    <string name="home_section_icons_grid">04 // ICONS &amp; GRID MATRIX</string>
+    <string name="home_section_workspace">05 // WIDGETS, FOLDERS &amp; SYSTEM</string>
     <string name="settings_open_keyboard_settings">Open Independent Keyboard Settings</string>
 
     <!-- Independent Keyboard Settings -->
@@ -168,4 +169,29 @@
     <string name="widget_resize_cycle">Resize widget height</string>
     <string name="widget_remove">Remove widget</string>
     <string name="widget_unavailable_label">Widget unavailable</string>
+
+    <!-- Precision Typing & Personal Dictionary -->
+    <string name="settings_keyboard_precision">Precision Typing Stabilization</string>
+    <string name="settings_keyboard_dictionary_title">Personal Dictionary</string>
+    <string name="settings_keyboard_dictionary_hint">Add word to dictionary…</string>
+    <string name="settings_keyboard_dictionary_add">Add</string>
+    <string name="settings_keyboard_dictionary_clear">Clear All</string>
+    <string name="settings_keyboard_dictionary_empty">Tap + on typed words in the suggestion bar or add words here</string>
+    <string name="cd_remove_dictionary_word">Remove %1$s from personal dictionary</string>
+    <string name="cd_confirm_typed_word">Confirm word %1$s</string>
+    <string name="cd_add_dictionary_word">Confirm and add %1$s to dictionary</string>
+    <string name="keyboard_word_saved">SAVED TO DICTIONARY</string>
+
+    <!-- Right-Edge Swipe Paged App Drawer -->
+    <string name="cd_right_edge_drawer_handle">Swipe left from right edge to open All Apps</string>
+    <string name="drawer_swipe_pages_hint">SWIPE RIGHT / LEFT</string>
+
+    <!-- Custom Charging Animation -->
+    <string name="settings_charging_anim_toggle">Custom Charging Animation</string>
+    <string name="settings_charging_anim_style">Animation Visual Style</string>
+    <string name="settings_charging_anim_duration">Display Duration on Plug-In</string>
+    <string name="settings_charging_anim_preview">Preview Charging Animation</string>
+    <string name="charging_overlay_status">POWER LINK ACTIVE</string>
+    <string name="charging_overlay_tap_dismiss">TAP ANYWHERE TO DISMISS</string>
+    <string name="cd_charging_animation_overlay">Custom charging animation overlay</string>
 </resources>

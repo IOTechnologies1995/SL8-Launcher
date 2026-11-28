@@ -2,9 +2,12 @@ package com.example.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -19,8 +23,10 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.BlurOn
+import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Gesture
+import androidx.compose.material.icons.outlined.GpsFixed
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Spellcheck
@@ -31,10 +37,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,6 +99,10 @@ fun KeyboardSettingsSheet(
     onKeyboardSpellCheckEnabledChange: (Boolean) -> Unit,
     onKeyboardKeyPressBehaviorChange: (KeyboardKeyPressBehavior) -> Unit = {},
     onKeyboardEnterKeyModeChange: (KeyboardEnterKeyMode) -> Unit = {},
+    onKeyboardPrecisionTypingChange: (Boolean) -> Unit = {},
+    onAddCustomDictionaryWord: (String) -> Unit = {},
+    onRemoveCustomDictionaryWord: (String) -> Unit = {},
+    onClearCustomDictionary: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -121,6 +136,10 @@ fun KeyboardSettingsSheet(
             onKeyboardSpellCheckEnabledChange = onKeyboardSpellCheckEnabledChange,
             onKeyboardKeyPressBehaviorChange = onKeyboardKeyPressBehaviorChange,
             onKeyboardEnterKeyModeChange = onKeyboardEnterKeyModeChange,
+            onKeyboardPrecisionTypingChange = onKeyboardPrecisionTypingChange,
+            onAddCustomDictionaryWord = onAddCustomDictionaryWord,
+            onRemoveCustomDictionaryWord = onRemoveCustomDictionaryWord,
+            onClearCustomDictionary = onClearCustomDictionary,
             onClose = onDismiss,
             modifier = Modifier.navigationBarsPadding()
         )
@@ -131,6 +150,7 @@ fun KeyboardSettingsSheet(
  * Reusable independent Keyboard Settings screen content — rendered inside both the
  * launcher's [KeyboardSettingsSheet] and the standalone [com.example.ime.KeyboardSettingsActivity].
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun KeyboardSettingsContent(
     preferences: LauncherPreferences,
@@ -154,7 +174,11 @@ fun KeyboardSettingsContent(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     onKeyboardKeyPressBehaviorChange: (KeyboardKeyPressBehavior) -> Unit = {},
-    onKeyboardEnterKeyModeChange: (KeyboardEnterKeyMode) -> Unit = {}
+    onKeyboardEnterKeyModeChange: (KeyboardEnterKeyMode) -> Unit = {},
+    onKeyboardPrecisionTypingChange: (Boolean) -> Unit = {},
+    onAddCustomDictionaryWord: (String) -> Unit = {},
+    onRemoveCustomDictionaryWord: (String) -> Unit = {},
+    onClearCustomDictionary: () -> Unit = {}
 ) {
     val previewContext = LocalContext.current
     val soundEngine = remember(previewContext) { Sl8CrystalSoundEngine.getInstance(previewContext) }
@@ -640,6 +664,13 @@ fun KeyboardSettingsContent(
             icon = Icons.Outlined.AutoFixHigh
         ) {
             SheetSwitchRow(
+                icon = Icons.Outlined.GpsFixed,
+                label = stringResource(R.string.settings_keyboard_precision),
+                checked = preferences.keyboardPrecisionTyping,
+                onCheckedChange = onKeyboardPrecisionTypingChange,
+                testTag = "toggle_keyboard_precision_row"
+            )
+            SheetSwitchRow(
                 icon = Icons.Outlined.Gesture,
                 label = stringResource(R.string.settings_keyboard_swipe),
                 checked = preferences.keyboardSwipeEnabled,
@@ -659,6 +690,125 @@ fun KeyboardSettingsContent(
                 onCheckedChange = onKeyboardSpellCheckEnabledChange,
                 testTag = "toggle_keyboard_spellcheck_row"
             )
+
+            HorizontalDivider(color = HairlineSilver.copy(alpha = 0.55f), thickness = 0.75.dp)
+
+            // Personal Dictionary Manager
+            var dictWordInput by remember { mutableStateOf("") }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Book,
+                        contentDescription = null,
+                        tint = ElectricCyan,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    SettingSubGroupLabel(
+                        "${stringResource(R.string.settings_keyboard_dictionary_title)} (${preferences.keyboardCustomDictionary.size})"
+                    )
+                }
+                if (preferences.keyboardCustomDictionary.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.settings_keyboard_dictionary_clear).uppercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ElectricCyan,
+                        modifier = Modifier
+                            .clickable { onClearCustomDictionary() }
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                            .testTag("kb_dict_clear_button")
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = dictWordInput,
+                    onValueChange = { dictWordInput = it },
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.settings_keyboard_dictionary_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TitaniumSilver.copy(alpha = 0.65f)
+                        )
+                    },
+                    singleLine = true,
+                    shape = RectangleShape,
+                    textStyle = MaterialTheme.typography.bodySmall.copy(color = CyberWhite),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = ElectricCyan,
+                        unfocusedBorderColor = HairlineSilver,
+                        cursorColor = ElectricCyan
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("kb_dict_word_input")
+                )
+                Sl8OptionPill(
+                    label = stringResource(R.string.settings_keyboard_dictionary_add).uppercase(),
+                    selected = dictWordInput.isNotBlank(),
+                    onClick = {
+                        val trimmed = dictWordInput.trim()
+                        if (trimmed.isNotEmpty()) {
+                            onAddCustomDictionaryWord(trimmed)
+                            dictWordInput = ""
+                        }
+                    },
+                    modifier = Modifier
+                        .width(74.dp)
+                        .testTag("kb_dict_add_button")
+                )
+            }
+
+            if (preferences.keyboardCustomDictionary.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.settings_keyboard_dictionary_empty),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TitaniumSilver.copy(alpha = 0.78f)
+                )
+            } else {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    preferences.keyboardCustomDictionary.sorted().forEach { savedWord ->
+                        Row(
+                            modifier = Modifier
+                                .background(ObsidianElevated, RectangleShape)
+                                .border(0.75.dp, ElectricCyan.copy(alpha = 0.55f), RectangleShape)
+                                .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = savedWord,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = CyberWhite
+                            )
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = stringResource(R.string.cd_remove_dictionary_word, savedWord),
+                                tint = TitaniumSilver,
+                                modifier = Modifier
+                                    .size(16.dp)
+                                    .clickable { onRemoveCustomDictionaryWord(savedWord) }
+                                    .testTag("kb_dict_remove_$savedWord")
+                            )
+                        }
+                    }
+                }
+            }
 
             HorizontalDivider(color = HairlineSilver.copy(alpha = 0.55f), thickness = 0.75.dp)
 

@@ -251,7 +251,16 @@ class MainActivity : ComponentActivity() {
                         widgetHelper.deleteAppWidgetId(appWidgetId)
                         viewModel.removeHomeWidget(appWidgetId)
                     },
-                    widgetHostViewFactory = { entry -> widgetHelper.createHostView(entry) }
+                    widgetHostViewFactory = { entry -> widgetHelper.createHostView(entry) },
+                    onSetKeyboardPrecisionTyping = viewModel::setKeyboardPrecisionTyping,
+                    onAddCustomDictionaryWord = viewModel::addCustomDictionaryWord,
+                    onRemoveCustomDictionaryWord = viewModel::removeCustomDictionaryWord,
+                    onClearCustomDictionary = viewModel::clearCustomDictionary,
+                    onSetChargingAnimationEnabled = viewModel::setChargingAnimationEnabled,
+                    onSetChargingAnimationStyle = viewModel::setChargingAnimationStyle,
+                    onSetChargingAnimationDurationSec = viewModel::setChargingAnimationDurationSec,
+                    onPreviewChargingAnimation = { viewModel.triggerChargingAnimation(isPreview = true) },
+                    onDismissChargingAnimation = viewModel::dismissChargingAnimation
                 )
             }
         }
@@ -435,6 +444,7 @@ class MainActivity : ComponentActivity() {
             viewModel.closeFolder()
             viewModel.closeFolderAssignPicker()
             viewModel.closeWidgetPicker()
+            viewModel.dismissChargingAnimation()
         }
     }
 }

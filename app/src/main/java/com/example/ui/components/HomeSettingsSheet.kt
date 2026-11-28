@@ -18,11 +18,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.BatteryChargingFull
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Tune
@@ -56,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.model.BatteryWidgetStyle
+import com.example.model.ChargingAnimationStyle
 import com.example.model.ClockFontStyle
 import com.example.model.ClockScaleMode
 import com.example.model.ClockToneMode
@@ -100,6 +103,10 @@ fun HomeSettingsSheet(
     onBatteryWidgetEnabledChange: (Boolean) -> Unit = {},
     onBatteryWidgetStyleChange: (BatteryWidgetStyle) -> Unit = {},
     onBatteryWidgetShowStatusChange: (Boolean) -> Unit = {},
+    onChargingAnimationEnabledChange: (Boolean) -> Unit = {},
+    onChargingAnimationStyleChange: (ChargingAnimationStyle) -> Unit = {},
+    onChargingAnimationDurationChange: (Int) -> Unit = {},
+    onPreviewChargingAnimation: () -> Unit = {},
     onCreateFolder: () -> Unit,
     onOpenWidgetPicker: () -> Unit,
     onOpenMappings: () -> Unit,
@@ -538,7 +545,139 @@ fun HomeSettingsSheet(
                 )
             }
 
-            // 03 // ICONS & GRID MATRIX
+            // 03 // CHARGING ANIMATION
+            SettingsSectionCard(
+                title = stringResource(R.string.home_section_charging),
+                icon = Icons.Outlined.Bolt
+            ) {
+                SheetSwitchRow(
+                    icon = Icons.Outlined.Bolt,
+                    label = stringResource(R.string.settings_charging_anim_toggle),
+                    checked = preferences.chargingAnimationEnabled,
+                    onCheckedChange = onChargingAnimationEnabledChange,
+                    testTag = "toggle_charging_anim_row"
+                )
+
+                if (preferences.chargingAnimationEnabled) {
+                    SettingSubGroupLabel(stringResource(R.string.settings_charging_anim_style))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Sl8OptionPill(
+                            label = "REACTOR",
+                            selected = preferences.chargingAnimationStyle == ChargingAnimationStyle.CYBER_REACTOR,
+                            onClick = { onChargingAnimationStyleChange(ChargingAnimationStyle.CYBER_REACTOR) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("charging_style_reactor_pill")
+                        )
+                        Sl8OptionPill(
+                            label = "SURGE",
+                            selected = preferences.chargingAnimationStyle == ChargingAnimationStyle.PLASMA_SURGE,
+                            onClick = { onChargingAnimationStyleChange(ChargingAnimationStyle.PLASMA_SURGE) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("charging_style_surge_pill")
+                        )
+                        Sl8OptionPill(
+                            label = "FLUX",
+                            selected = preferences.chargingAnimationStyle == ChargingAnimationStyle.FLUX_GRID,
+                            onClick = { onChargingAnimationStyleChange(ChargingAnimationStyle.FLUX_GRID) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("charging_style_flux_pill")
+                        )
+                        Sl8OptionPill(
+                            label = "MINIMAL",
+                            selected = preferences.chargingAnimationStyle == ChargingAnimationStyle.MINIMAL_PULSE,
+                            onClick = { onChargingAnimationStyleChange(ChargingAnimationStyle.MINIMAL_PULSE) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("charging_style_minimal_pill")
+                        )
+                    }
+                    Text(
+                        text = preferences.chargingAnimationStyle.description,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TitaniumSilver,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+
+                    HorizontalDivider(color = HairlineSilver.copy(alpha = 0.55f), thickness = 0.75.dp)
+
+                    SettingSubGroupLabel(stringResource(R.string.settings_charging_anim_duration))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Sl8OptionPill(
+                            label = "3S",
+                            selected = preferences.chargingAnimationDurationSec == 3,
+                            onClick = { onChargingAnimationDurationChange(3) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("charging_dur_3_pill")
+                        )
+                        Sl8OptionPill(
+                            label = "5S",
+                            selected = preferences.chargingAnimationDurationSec == 5,
+                            onClick = { onChargingAnimationDurationChange(5) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("charging_dur_5_pill")
+                        )
+                        Sl8OptionPill(
+                            label = "10S",
+                            selected = preferences.chargingAnimationDurationSec == 10,
+                            onClick = { onChargingAnimationDurationChange(10) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("charging_dur_10_pill")
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Sl8OptionPill(
+                            label = "15S",
+                            selected = preferences.chargingAnimationDurationSec == 15,
+                            onClick = { onChargingAnimationDurationChange(15) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("charging_dur_15_pill")
+                        )
+                        Sl8OptionPill(
+                            label = "30S",
+                            selected = preferences.chargingAnimationDurationSec == 30,
+                            onClick = { onChargingAnimationDurationChange(30) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("charging_dur_30_pill")
+                        )
+                        Sl8OptionPill(
+                            label = "ALWAYS",
+                            selected = preferences.chargingAnimationDurationSec == 0,
+                            onClick = { onChargingAnimationDurationChange(0) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("charging_dur_0_pill")
+                        )
+                    }
+
+                    SheetActionRow(
+                        icon = Icons.Outlined.PlayArrow,
+                        label = stringResource(R.string.settings_charging_anim_preview),
+                        badgeText = "LIVE",
+                        accent = ElectricCyan,
+                        onClick = onPreviewChargingAnimation,
+                        testTag = "charging_anim_preview_button"
+                    )
+                }
+            }
+
+            // 04 // ICONS & GRID MATRIX
             SettingsSectionCard(
                 title = stringResource(R.string.home_section_icons_grid),
                 icon = Icons.Outlined.Widgets

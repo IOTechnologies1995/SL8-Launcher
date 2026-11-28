@@ -5,9 +5,11 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -61,6 +64,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
@@ -70,6 +74,7 @@ import com.example.R
 import com.example.data.AvailableWidgetProvider
 import com.example.model.AppIconOverride
 import com.example.model.BatteryWidgetStyle
+import com.example.model.ChargingAnimationStyle
 import com.example.model.ClockFontStyle
 import com.example.model.ClockScaleMode
 import com.example.model.ClockToneMode
@@ -101,6 +106,7 @@ import com.example.ui.components.KeyboardSettingsSheet
 import com.example.ui.components.MappingsManagerSheet
 import com.example.ui.components.SingleColorGlyph
 import com.example.ui.components.Sl8AnimatedWallpaperCanvas
+import com.example.ui.components.Sl8ChargingAnimationOverlay
 import com.example.ui.components.Sl8DefaultLauncherDialog
 import com.example.ui.components.Sl8FolderAddAppsSheet
 import com.example.ui.components.Sl8FolderAssignSheet
@@ -121,6 +127,7 @@ import com.example.ui.theme.TitaniumSilver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -226,6 +233,15 @@ fun LauncherHomeScreen(
     onResizeWidget: (Int) -> Unit = {},
     onRemoveWidget: (Int) -> Unit = {},
     widgetHostViewFactory: ((Sl8WidgetEntry) -> AppWidgetHostView?)? = null,
+    onSetKeyboardPrecisionTyping: (Boolean) -> Unit = {},
+    onAddCustomDictionaryWord: (String) -> Unit = {},
+    onRemoveCustomDictionaryWord: (String) -> Unit = {},
+    onClearCustomDictionary: () -> Unit = {},
+    onSetChargingAnimationEnabled: (Boolean) -> Unit = {},
+    onSetChargingAnimationStyle: (ChargingAnimationStyle) -> Unit = {},
+    onSetChargingAnimationDurationSec: (Int) -> Unit = {},
+    onPreviewChargingAnimation: () -> Unit = {},
+    onDismissChargingAnimation: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val activeWallpaperPreset = (uiState as? LauncherUiState.Ready)?.preferences?.wallpaperPreset
@@ -388,20 +404,23 @@ fun LauncherHomeScreen(
                             )
                         }
                         .pointerInput(Unit) {
+                            var cumulativeDragX = 0f
                             var cumulativeDragY = 0f
                             var gestureDispatched = false
-                            detectVerticalDragGestures(
+                            detectDragGestures(
                                 onDragStart = {
+                                    cumulativeDragX = 0f
                                     cumulativeDragY = 0f
                                     gestureDispatched = false
                                 },
-                                onVerticalDrag = { _, dragAmount ->
-                                    if (draggedApp != null || gestureDispatched) return@detectVerticalDragGestures
-                                    cumulativeDragY += dragAmount
-                                    if (cumulativeDragY < -44f) {
+                                onDrag = { _, dragAmount ->
+                                    if (draggedApp != null || gestureDispatched) return@detectDragGestures
+                                    cumulativeDragX += dragAmount.x
+                                    cumulativeDragY += dragAmount.y
+                                    if (cumulativeDragX < -44f && abs(cumulativeDragX) > abs(cumulativeDragY)) {
                                         gestureDispatched = true
                                         latestOnOpenDrawer(false)
-                                    } else if (cumulativeDragY > 44f) {
+                                    } else if (cumulativeDragY > 44f && abs(cumulativeDragY) > abs(cumulativeDragX)) {
                                         gestureDispatched = true
                                         latestOnExpandNotifications()
                                     }
@@ -666,6 +685,56 @@ fun LauncherHomeScreen(
                         )
                     }
 
+                    // Right-Edge Cyber Pull Handle for All Apps Drawer (sits cleanly inside 16dp right gutter)
+                    val rightEdgeDesc = stringResource(R.string.cd_right_edge_drawer_handle)
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(bottom = 110.dp)
+                            .width(16.dp)
+                            .height(96.dp)
+                            .semantics { contentDescription = rightEdgeDesc }
+                            .clickable { onOpenDrawer(false) }
+                            .pointerInput(Unit) {
+                                var dragX = 0f
+                                var dispatched = false
+                                detectHorizontalDragGestures(
+                                    onDragStart = {
+                                        dragX = 0f
+                                        dispatched = false
+                                    },
+                                    onHorizontalDrag = { _, amount ->
+                                        if (dispatched) return@detectHorizontalDragGestures
+                                        dragX += amount
+                                        if (dragX < -24f) {
+                                            dispatched = true
+                                            latestOnOpenDrawer(false)
+                                        }
+                                    }
+                                )
+                            }
+                            .testTag("home_right_drawer_edge_handle"),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .height(64.dp)
+                                .background(
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            ElectricCyan.copy(alpha = 0.85f),
+                                            CyberWhite.copy(alpha = 0.80f),
+                                            ElectricCyan.copy(alpha = 0.85f),
+                                            Color.Transparent
+                                        )
+                                    ),
+                                    shape = RectangleShape
+                                )
+                        )
+                    }
+
                     // Floating Drag Ghost Tile Overlay following the finger during Drag-and-Drop
                     val activeDrag = draggedApp
                     if (activeDrag != null) {
@@ -730,6 +799,7 @@ fun LauncherHomeScreen(
                     onVoiceClick = onVoiceInputClick,
                     isVoiceListening = uiState.isVoiceListening,
                     onReplaceSearchWord = onReplaceSearchWord,
+                    onAddDictionaryWord = onAddCustomDictionaryWord,
                     onOpenKeyboardSettings = onOpenKeyboardSettings,
                     onCycleKeyboardLayout = onCycleKeyboardLayoutMode
                 )
@@ -784,6 +854,10 @@ fun LauncherHomeScreen(
                         onBatteryWidgetEnabledChange = onSetBatteryWidgetEnabled,
                         onBatteryWidgetStyleChange = onSetBatteryWidgetStyle,
                         onBatteryWidgetShowStatusChange = onSetBatteryWidgetShowStatus,
+                        onChargingAnimationEnabledChange = onSetChargingAnimationEnabled,
+                        onChargingAnimationStyleChange = onSetChargingAnimationStyle,
+                        onChargingAnimationDurationChange = onSetChargingAnimationDurationSec,
+                        onPreviewChargingAnimation = onPreviewChargingAnimation,
                         onCreateFolder = onCreateFolder,
                         onOpenWidgetPicker = onOpenWidgetPicker,
                         onOpenMappings = onOpenMappings,
@@ -817,6 +891,10 @@ fun LauncherHomeScreen(
                         onKeyboardSpellCheckEnabledChange = onSetKeyboardSpellCheckEnabled,
                         onKeyboardKeyPressBehaviorChange = onSetKeyboardKeyPressBehavior,
                         onKeyboardEnterKeyModeChange = onSetKeyboardEnterKeyMode,
+                        onKeyboardPrecisionTypingChange = onSetKeyboardPrecisionTyping,
+                        onAddCustomDictionaryWord = onAddCustomDictionaryWord,
+                        onRemoveCustomDictionaryWord = onRemoveCustomDictionaryWord,
+                        onClearCustomDictionary = onClearCustomDictionary,
                         onDismiss = onCloseKeyboardSettings
                     )
                 }
@@ -936,6 +1014,16 @@ fun LauncherHomeScreen(
                         onDismiss = onDismissDefaultDialog
                     )
                 }
+
+                // Custom Cyber Charging Animation Overlay (plug-in or live preview)
+                Sl8ChargingAnimationOverlay(
+                    visible = uiState.showChargingAnimation,
+                    batteryPercent = uiState.telemetry.batteryPercent,
+                    powerSourceLabel = uiState.telemetry.powerSourceLabel,
+                    style = uiState.preferences.chargingAnimationStyle,
+                    durationSec = uiState.preferences.chargingAnimationDurationSec,
+                    onDismiss = onDismissChargingAnimation
+                )
             }
         }
     }

@@ -115,6 +115,16 @@ enum class BatteryWidgetStyle(
     COMPACT_TEXT("Minimal %")
 }
 
+enum class ChargingAnimationStyle(
+    val shortLabel: String,
+    val description: String
+) {
+    CYBER_REACTOR("Reactor", "Rotating dual cyber arcs & energy core"),
+    PLASMA_SURGE("Surge", "Rising plasma energy columns & charge level"),
+    FLUX_GRID("Flux Grid", "Radiating cyber shockwave horizon matrix"),
+    MINIMAL_PULSE("Minimal", "Sharp architectural charge blade readout")
+}
+
 enum class Sl8WallpaperPreset {
     OBSIDIAN_HORIZON,
     CYBER_GRID,
@@ -199,6 +209,8 @@ data class DeviceTelemetry(
     val carrierName: String = "",
     val batteryPercent: Int = 100,
     val isCharging: Boolean = false,
+    val isPluggedIn: Boolean = false,
+    val powerSourceLabel: String = "BATTERY",
     val isWifiConnected: Boolean = false,
     val wifiLabel: String = "WIFI",
     val isCellularConnected: Boolean = false,
@@ -225,6 +237,8 @@ data class LauncherPreferences(
     val keyboardLayoutMode: KeyboardLayoutMode = KeyboardLayoutMode.QWERTY,
     val keyboardKeyPressBehavior: KeyboardKeyPressBehavior = KeyboardKeyPressBehavior.POPUP_MAGNIFY,
     val keyboardEnterKeyMode: KeyboardEnterKeyMode = KeyboardEnterKeyMode.SMART_AUTO,
+    val keyboardPrecisionTyping: Boolean = true,
+    val keyboardCustomDictionary: Set<String> = emptySet(),
     val keyboardShowNumberRow: Boolean = false,
     val keyboardSuggestionsEnabled: Boolean = true,
     val keyboardSpellCheckEnabled: Boolean = true,
@@ -243,6 +257,9 @@ data class LauncherPreferences(
     val batteryWidgetEnabled: Boolean = true,
     val batteryWidgetStyle: BatteryWidgetStyle = BatteryWidgetStyle.GAUGE_BAR,
     val batteryWidgetShowStatus: Boolean = true,
+    val chargingAnimationEnabled: Boolean = true,
+    val chargingAnimationStyle: ChargingAnimationStyle = ChargingAnimationStyle.CYBER_REACTOR,
+    val chargingAnimationDurationSec: Int = 5, // 0 = Always while plugged in
     val clockFontStyle: ClockFontStyle = ClockFontStyle.JURA,
     val clockToneMode: ClockToneMode = ClockToneMode.SILVER,
     val clockScaleMode: ClockScaleMode = ClockScaleMode.STANDARD,
@@ -287,7 +304,8 @@ sealed interface LauncherUiState {
         val openFolderId: String? = null,
         val folderAssignTargetApp: InstalledApp? = null,
         val folderAddAppTargetId: String? = null,
-        val isWidgetPickerOpen: Boolean = false
+        val isWidgetPickerOpen: Boolean = false,
+        val showChargingAnimation: Boolean = false
     ) : LauncherUiState
 }
 

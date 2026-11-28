@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.AppIconOverride
 import com.example.model.BatteryWidgetStyle
+import com.example.model.ChargingAnimationStyle
 import com.example.model.ClockFontStyle
 import com.example.model.ClockScaleMode
 import com.example.model.ClockToneMode
@@ -58,6 +59,8 @@ class LauncherPreferencesRepository(private val context: Context) {
         val KEYBOARD_LAYOUT_MODE = stringPreferencesKey("keyboard_layout_mode")
         val KEYBOARD_KEY_PRESS_BEHAVIOR = stringPreferencesKey("keyboard_key_press_behavior")
         val KEYBOARD_ENTER_KEY_MODE = stringPreferencesKey("keyboard_enter_key_mode")
+        val KEYBOARD_PRECISION_TYPING = booleanPreferencesKey("keyboard_precision_typing")
+        val KEYBOARD_CUSTOM_DICTIONARY = stringPreferencesKey("keyboard_custom_dictionary")
         val KEYBOARD_SHOW_NUMBER_ROW = booleanPreferencesKey("keyboard_show_number_row")
         val KEYBOARD_SUGGESTIONS_ENABLED = booleanPreferencesKey("keyboard_suggestions_enabled")
         val KEYBOARD_SPELLCHECK_ENABLED = booleanPreferencesKey("keyboard_spellcheck_enabled")
@@ -76,6 +79,9 @@ class LauncherPreferencesRepository(private val context: Context) {
         val BATTERY_WIDGET_ENABLED = booleanPreferencesKey("battery_widget_enabled")
         val BATTERY_WIDGET_STYLE = stringPreferencesKey("battery_widget_style")
         val BATTERY_WIDGET_SHOW_STATUS = booleanPreferencesKey("battery_widget_show_status")
+        val CHARGING_ANIMATION_ENABLED = booleanPreferencesKey("charging_animation_enabled")
+        val CHARGING_ANIMATION_STYLE = stringPreferencesKey("charging_animation_style")
+        val CHARGING_ANIMATION_DURATION_SEC = intPreferencesKey("charging_animation_duration_sec")
         val CLOCK_FONT_STYLE = stringPreferencesKey("clock_font_style")
         val CLOCK_TONE_MODE = stringPreferencesKey("clock_tone_mode")
         val CLOCK_SCALE_MODE = stringPreferencesKey("clock_scale_mode")
@@ -154,6 +160,8 @@ class LauncherPreferencesRepository(private val context: Context) {
                 prefs[Keys.KEYBOARD_ENTER_KEY_MODE] ?: KeyboardEnterKeyMode.SMART_AUTO.name
             )
         }.getOrDefault(KeyboardEnterKeyMode.SMART_AUTO)
+        val keyboardPrecisionTyping = prefs[Keys.KEYBOARD_PRECISION_TYPING] ?: true
+        val keyboardCustomDictionary = decodeCustomDictionary(prefs[Keys.KEYBOARD_CUSTOM_DICTIONARY].orEmpty())
         val keyboardShowNumberRow = prefs[Keys.KEYBOARD_SHOW_NUMBER_ROW] ?: false
         val keyboardSuggestionsEnabled = prefs[Keys.KEYBOARD_SUGGESTIONS_ENABLED] ?: true
         val keyboardSpellCheckEnabled = prefs[Keys.KEYBOARD_SPELLCHECK_ENABLED] ?: true
@@ -180,6 +188,13 @@ class LauncherPreferencesRepository(private val context: Context) {
             )
         }.getOrDefault(BatteryWidgetStyle.GAUGE_BAR)
         val batteryWidgetShowStatus = prefs[Keys.BATTERY_WIDGET_SHOW_STATUS] ?: true
+        val chargingAnimationEnabled = prefs[Keys.CHARGING_ANIMATION_ENABLED] ?: true
+        val chargingAnimationStyle = runCatching {
+            ChargingAnimationStyle.valueOf(
+                prefs[Keys.CHARGING_ANIMATION_STYLE] ?: ChargingAnimationStyle.CYBER_REACTOR.name
+            )
+        }.getOrDefault(ChargingAnimationStyle.CYBER_REACTOR)
+        val chargingAnimationDurationSec = (prefs[Keys.CHARGING_ANIMATION_DURATION_SEC] ?: 5).coerceIn(0, 60)
 
         val clockFontStyle = runCatching {
             ClockFontStyle.valueOf(prefs[Keys.CLOCK_FONT_STYLE] ?: ClockFontStyle.JURA.name)
@@ -222,6 +237,8 @@ class LauncherPreferencesRepository(private val context: Context) {
             keyboardLayoutMode = keyboardLayoutMode,
             keyboardKeyPressBehavior = keyboardKeyPressBehavior,
             keyboardEnterKeyMode = keyboardEnterKeyMode,
+            keyboardPrecisionTyping = keyboardPrecisionTyping,
+            keyboardCustomDictionary = keyboardCustomDictionary,
             keyboardShowNumberRow = keyboardShowNumberRow,
             keyboardSuggestionsEnabled = keyboardSuggestionsEnabled,
             keyboardSpellCheckEnabled = keyboardSpellCheckEnabled,
@@ -240,6 +257,9 @@ class LauncherPreferencesRepository(private val context: Context) {
             batteryWidgetEnabled = batteryWidgetEnabled,
             batteryWidgetStyle = batteryWidgetStyle,
             batteryWidgetShowStatus = batteryWidgetShowStatus,
+            chargingAnimationEnabled = chargingAnimationEnabled,
+            chargingAnimationStyle = chargingAnimationStyle,
+            chargingAnimationDurationSec = chargingAnimationDurationSec,
             clockFontStyle = clockFontStyle,
             clockToneMode = clockToneMode,
             clockScaleMode = clockScaleMode,
@@ -318,6 +338,36 @@ class LauncherPreferencesRepository(private val context: Context) {
         context.sl8DataStore.edit { it[Keys.KEYBOARD_ENTER_KEY_MODE] = mode.name }
     }
 
+    suspend fun setKeyboardPrecisionTyping(enabled: Boolean) {
+        context.sl8DataStore.edit { it[Keys.KEYBOARD_PRECISION_TYPING] = enabled }
+    }
+
+    suspend fun addCustomDictionaryWord(word: String) {
+        val clean = word.trim()
+        if (clean.length < 2) return
+        context.sl8DataStore.edit { prefs ->
+            val current = decodeCustomDictionary(prefs[Keys.KEYBOARD_CUSTOM_DICTIONARY].orEmpty()).toMutableSet()
+            if (current.none { it.equals(clean, ignoreCase = true) }) {
+                current.add(clean)
+                prefs[Keys.KEYBOARD_CUSTOM_DICTIONARY] = encodeCustomDictionary(current)
+            }
+        }
+    }
+
+    suspend fun removeCustomDictionaryWord(word: String) {
+        val clean = word.trim()
+        context.sl8DataStore.edit { prefs ->
+            val current = decodeCustomDictionary(prefs[Keys.KEYBOARD_CUSTOM_DICTIONARY].orEmpty())
+                .filterNot { it.equals(clean, ignoreCase = true) }
+                .toSet()
+            prefs[Keys.KEYBOARD_CUSTOM_DICTIONARY] = encodeCustomDictionary(current)
+        }
+    }
+
+    suspend fun clearCustomDictionary() {
+        context.sl8DataStore.edit { it.remove(Keys.KEYBOARD_CUSTOM_DICTIONARY) }
+    }
+
     suspend fun setKeyboardShowNumberRow(enabled: Boolean) {
         context.sl8DataStore.edit { it[Keys.KEYBOARD_SHOW_NUMBER_ROW] = enabled }
     }
@@ -363,6 +413,18 @@ class LauncherPreferencesRepository(private val context: Context) {
 
     suspend fun setBatteryWidgetShowStatus(show: Boolean) {
         context.sl8DataStore.edit { it[Keys.BATTERY_WIDGET_SHOW_STATUS] = show }
+    }
+
+    suspend fun setChargingAnimationEnabled(enabled: Boolean) {
+        context.sl8DataStore.edit { it[Keys.CHARGING_ANIMATION_ENABLED] = enabled }
+    }
+
+    suspend fun setChargingAnimationStyle(style: ChargingAnimationStyle) {
+        context.sl8DataStore.edit { it[Keys.CHARGING_ANIMATION_STYLE] = style.name }
+    }
+
+    suspend fun setChargingAnimationDurationSec(durationSec: Int) {
+        context.sl8DataStore.edit { it[Keys.CHARGING_ANIMATION_DURATION_SEC] = durationSec.coerceIn(0, 60) }
     }
 
     suspend fun updateWeatherData(
@@ -518,5 +580,21 @@ class LauncherPreferencesRepository(private val context: Context) {
             val glyphStr = ov.glyphCategory?.name.orEmpty()
             "$appKey=${ov.type.name}:$glyphStr"
         }
+    }
+
+    private fun decodeCustomDictionary(raw: String): Set<String> {
+        if (raw.isBlank()) return emptySet()
+        return raw.split("|")
+            .map { Uri.decode(it).trim() }
+            .filter { it.length >= 2 }
+            .toCollection(LinkedHashSet())
+    }
+
+    private fun encodeCustomDictionary(words: Set<String>): String {
+        return words
+            .map { it.trim() }
+            .filter { it.length >= 2 }
+            .distinctBy { it.lowercase() }
+            .joinToString("|") { Uri.encode(it) }
     }
 }

@@ -56,7 +56,10 @@ import kotlinx.coroutines.launch
 data class Sl8EnterKeySpec(
     val performEditorAction: Boolean,
     val actionId: Int,
-    val label: String
+    val label: String,
+    val useDefaultEditorAction: Boolean = false,
+    val fallbackToEnterKey: Boolean = false,
+    val hideOnUnhandledDone: Boolean = false
 )
 
 object Sl8EnterKeyResolver {
@@ -75,20 +78,97 @@ object Sl8EnterKeyResolver {
         val inputType = editorInfo.inputType
         val noEnterAction = (imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
         val isMultiLine = (inputType and (InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_IME_MULTI_LINE)) != 0
-        if (noEnterAction || isMultiLine) {
+        if (noEnterAction) {
             return Sl8EnterKeySpec(
                 performEditorAction = false,
                 actionId = EditorInfo.IME_ACTION_NONE,
                 label = "ENTER"
             )
         }
+
+        val customLabel = editorInfo.actionLabel?.toString()?.trim()?.uppercase()
+            ?.takeIf { it.isNotEmpty() && it.length <= 7 }
+
+        // Explicit custom actionId declared by the host EditText
+        if (editorInfo.actionId != 0) {
+            return Sl8EnterKeySpec(
+                performEditorAction = true,
+                actionId = editorInfo.actionId,
+                label = customLabel ?: "GO",
+                fallbackToEnterKey = true
+            )
+        }
+
         val action = imeOptions and EditorInfo.IME_MASK_ACTION
+        val textVariation = inputType and InputType.TYPE_MASK_VARIATION
+        val isUriOrWeb = (inputType and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT &&
+            (textVariation == InputType.TYPE_TEXT_VARIATION_URI ||
+                textVariation == InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT)
+
         return when (action) {
-            EditorInfo.IME_ACTION_SEARCH -> Sl8EnterKeySpec(true, action, "SEARCH")
-            EditorInfo.IME_ACTION_GO -> Sl8EnterKeySpec(true, action, "GO")
-            EditorInfo.IME_ACTION_SEND -> Sl8EnterKeySpec(true, action, "SEND")
-            EditorInfo.IME_ACTION_NEXT -> Sl8EnterKeySpec(true, action, "NEXT")
-            EditorInfo.IME_ACTION_DONE -> Sl8EnterKeySpec(true, action, "DONE")
+            EditorInfo.IME_ACTION_SEARCH -> Sl8EnterKeySpec(
+                performEditorAction = true,
+                actionId = action,
+                label = customLabel ?: "SEARCH",
+                fallbackToEnterKey = true
+            )
+            EditorInfo.IME_ACTION_GO -> Sl8EnterKeySpec(
+                performEditorAction = true,
+                actionId = action,
+                label = customLabel ?: "GO",
+                fallbackToEnterKey = true
+            )
+            EditorInfo.IME_ACTION_NEXT -> Sl8EnterKeySpec(
+                performEditorAction = true,
+                actionId = action,
+                label = customLabel ?: "NEXT",
+                fallbackToEnterKey = false
+            )
+            EditorInfo.IME_ACTION_PREVIOUS -> Sl8EnterKeySpec(
+                performEditorAction = true,
+                actionId = action,
+                label = customLabel ?: "PREV",
+                fallbackToEnterKey = false
+            )
+            EditorInfo.IME_ACTION_DONE -> Sl8EnterKeySpec(
+                performEditorAction = true,
+                actionId = action,
+                label = customLabel ?: "DONE",
+                fallbackToEnterKey = !isMultiLine,
+                hideOnUnhandledDone = true
+            )
+            EditorInfo.IME_ACTION_SEND -> if (isMultiLine) {
+                // Prevent accidental message/post submission in multiline chat composers
+                Sl8EnterKeySpec(
+                    performEditorAction = false,
+                    actionId = EditorInfo.IME_ACTION_NONE,
+                    label = "ENTER"
+                )
+            } else {
+                Sl8EnterKeySpec(
+                    performEditorAction = true,
+                    actionId = action,
+                    label = customLabel ?: "SEND",
+                    fallbackToEnterKey = true
+                )
+            }
+            EditorInfo.IME_ACTION_UNSPECIFIED -> if (!isMultiLine) {
+                // Single-line text boxes (search/login/URL/form inputs) with unspecified action act as GO/DONE
+                Sl8EnterKeySpec(
+                    performEditorAction = true,
+                    actionId = if (isUriOrWeb) EditorInfo.IME_ACTION_GO else EditorInfo.IME_ACTION_DONE,
+                    label = customLabel ?: if (isUriOrWeb) "GO" else "DONE",
+                    useDefaultEditorAction = true,
+                    fallbackToEnterKey = true,
+                    hideOnUnhandledDone = !isUriOrWeb
+                )
+            } else {
+                Sl8EnterKeySpec(
+                    performEditorAction = false,
+                    actionId = EditorInfo.IME_ACTION_NONE,
+                    label = "ENTER"
+                )
+            }
             else -> Sl8EnterKeySpec(
                 performEditorAction = false,
                 actionId = EditorInfo.IME_ACTION_NONE,
@@ -115,6 +195,7 @@ class Sl8InputMethodService :
     private var activeEditorInfo by mutableStateOf<EditorInfo?>(null)
     private var latestSpellCheckEnabled: Boolean = true
     private var latestEnterKeyMode: KeyboardEnterKeyMode = KeyboardEnterKeyMode.SMART_AUTO
+    private var latestCustomDictionary: Set<String> = emptySet()
     private var suggestionJob: Job? = null
     private var suppressNextSelectionSyncUntilMs: Long = 0L
 
@@ -167,6 +248,7 @@ class Sl8InputMethodService :
 
                 latestSpellCheckEnabled = prefs.keyboardSpellCheckEnabled
                 latestEnterKeyMode = prefs.keyboardEnterKeyMode
+                latestCustomDictionary = prefs.keyboardCustomDictionary
 
                 val enterKeySpec = remember(activeEditorInfo, prefs.keyboardEnterKeyMode) {
                     Sl8EnterKeyResolver.resolve(activeEditorInfo ?: currentInputEditorInfo, prefs.keyboardEnterKeyMode)
@@ -176,6 +258,7 @@ class Sl8InputMethodService :
                     contextTextBeforeCursor,
                     prefs.keyboardSuggestionsEnabled,
                     prefs.keyboardSpellCheckEnabled,
+                    prefs.keyboardCustomDictionary,
                     swipeAlternatives,
                     lastSwipedWord
                 ) {
@@ -190,6 +273,7 @@ class Sl8InputMethodService :
                         } else {
                             Sl8WordSuggester.suggestRich(
                                 textBeforeCursor = contextTextBeforeCursor,
+                                customDictionary = prefs.keyboardCustomDictionary,
                                 spellCheckEnabled = prefs.keyboardSpellCheckEnabled
                             )
                         }
@@ -214,7 +298,9 @@ class Sl8InputMethodService :
                             onKeyPress = { text -> commitKeyText(text) },
                             onBackspace = { handleBackspace() },
                             onBackspaceWord = { handleBackspaceWord() },
-                            onMoveCursor = { delta -> moveCursor(delta) },
+                            onMoveCursor = { delta -> moveCursor2D(delta, 0) },
+                            onMoveCursor2D = { dx, dy -> moveCursor2D(dx, dy) },
+                            precisionTyping = prefs.keyboardPrecisionTyping,
                             swipeEnabled = prefs.keyboardSwipeEnabled,
                             onSwipeWord = { topWord, alternatives ->
                                 commitSwipedWord(topWord, alternatives)
@@ -222,6 +308,7 @@ class Sl8InputMethodService :
                             onVoiceClick = { triggerVoiceInput() },
                             onOpenKeyboardSettings = { launchIndependentKeyboardSettings() },
                             isVoiceListening = voiceActive,
+                            extraVocabulary = prefs.keyboardCustomDictionary.toList(),
                             onClear = { handleClearLine() },
                             onSubmit = { handleEnterAction() },
                             onHide = { requestHideSelf(0) },
@@ -247,6 +334,8 @@ class Sl8InputMethodService :
                             suggestionsEnabled = prefs.keyboardSuggestionsEnabled,
                             richSuggestions = richSuggestions,
                             onSuggestionSelected = { word -> applySuggestedWord(word) },
+                            onConfirmWord = { word -> confirmTypedWord(word) },
+                            onAddDictionaryWord = { word -> addWordToPersonalDictionary(word) },
                             soundProfile = prefs.keyboardSoundProfile,
                             keyShape = prefs.keyboardKeyShape,
                             layoutMode = prefs.keyboardLayoutMode,
@@ -388,11 +477,11 @@ class Sl8InputMethodService :
         lastSwipedWord = null
 
         runCatching {
-            // Auto-correct unambiguous spelling errors when space is pressed
+            // Auto-correct unambiguous spelling errors when space is pressed (respecting Personal Dictionary)
             if (text == " " && latestSpellCheckEnabled) {
                 val currentWord = Sl8WordSuggester.extractCurrentWord(contextTextBeforeCursor)
                 val correction = if (currentWord.length >= 2) {
-                    Sl8WordSuggester.autoCorrectWord(currentWord)
+                    Sl8WordSuggester.autoCorrectWord(currentWord, latestCustomDictionary)
                 } else {
                     null
                 }
@@ -469,6 +558,36 @@ class Sl8InputMethodService :
         }
     }
 
+    private fun confirmTypedWord(word: String) {
+        val ic = currentInputConnection ?: return
+        suppressNextSelectionSyncUntilMs = System.currentTimeMillis() + 90L
+        runCatching {
+            val before = ic.getTextBeforeCursor(64, 0)?.toString().orEmpty()
+            val currentToken = Sl8WordSuggester.extractCurrentWord(before)
+            if (currentToken.equals(word, ignoreCase = true)) {
+                // Keep exact typed word untouched and append space
+                ic.commitText(" ", 1)
+            } else {
+                if (currentToken.isNotEmpty()) {
+                    ic.deleteSurroundingText(currentToken.length, 0)
+                }
+                ic.commitText("$word ", 1)
+            }
+            swipeAlternatives = emptyList()
+            lastSwipedWord = null
+            refreshCursorContextImmediate()
+        }
+    }
+
+    private fun addWordToPersonalDictionary(word: String) {
+        val clean = word.trim()
+        if (clean.length < 2) return
+        latestCustomDictionary = latestCustomDictionary + clean
+        lifecycleScope.launch {
+            prefsRepository.addCustomDictionaryWord(clean)
+        }
+    }
+
     private fun handleBackspace() {
         val ic = currentInputConnection ?: return
         suppressNextSelectionSyncUntilMs = System.currentTimeMillis() + 90L
@@ -510,23 +629,31 @@ class Sl8InputMethodService :
         }
     }
 
-    private fun moveCursor(delta: Int) {
-        if (delta == 0) return
+    private fun moveCursor2D(dx: Int, dy: Int) {
+        if (dx == 0 && dy == 0) return
         val ic = currentInputConnection ?: return
         suppressNextSelectionSyncUntilMs = System.currentTimeMillis() + 90L
         swipeAlternatives = emptyList()
         lastSwipedWord = null
         runCatching {
-            val extracted = ic.getExtractedText(ExtractedTextRequest(), 0)
-            if (extracted != null) {
-                val len = extracted.text?.length ?: 0
-                val curPos = extracted.selectionEnd.coerceIn(0, len)
-                val nextPos = (curPos + delta).coerceIn(0, len)
-                ic.setSelection(nextPos, nextPos)
-            } else {
-                val keyCode = if (delta < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
-                repeat(kotlin.math.abs(delta)) {
-                    sendDownUpKeyEvents(keyCode)
+            if (dx != 0) {
+                val extracted = ic.getExtractedText(ExtractedTextRequest(), 0)
+                if (extracted != null) {
+                    val len = extracted.text?.length ?: 0
+                    val curPos = extracted.selectionEnd.coerceIn(0, len)
+                    val nextPos = (curPos + dx).coerceIn(0, len)
+                    ic.setSelection(nextPos, nextPos)
+                } else {
+                    val keyCode = if (dx < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+                    repeat(kotlin.math.abs(dx)) {
+                        sendDownUpKeyEvents(keyCode)
+                    }
+                }
+            }
+            if (dy != 0) {
+                val verticalKeyCode = if (dy < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN
+                repeat(kotlin.math.abs(dy)) {
+                    sendDownUpKeyEvents(verticalKeyCode)
                 }
             }
             scheduleSuggestionSync()
@@ -591,10 +718,30 @@ class Sl8InputMethodService :
                 mode = latestEnterKeyMode
             )
             if (spec.performEditorAction) {
-                val handled = ic.performEditorAction(spec.actionId)
-                if (handled) return
+                val handled = if (spec.useDefaultEditorAction) {
+                    sendDefaultEditorAction(true) || ic.performEditorAction(spec.actionId)
+                } else {
+                    ic.performEditorAction(spec.actionId) || sendDefaultEditorAction(true)
+                }
+                if (handled) {
+                    if (spec.actionId == EditorInfo.IME_ACTION_DONE) {
+                        requestHideSelf(0)
+                    }
+                    return
+                }
+                if (spec.fallbackToEnterKey) {
+                    sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+                    if (spec.hideOnUnhandledDone) {
+                        requestHideSelf(0)
+                    }
+                    return
+                }
+                if (spec.hideOnUnhandledDone) {
+                    requestHideSelf(0)
+                    return
+                }
             }
-            // Reliable newline insertion without randomly submitting posts/messages
+            // Reliable newline insertion for multiline fields or ALWAYS_NEWLINE mode
             val committed = ic.commitText("\n", 1)
             if (!committed) {
                 ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))

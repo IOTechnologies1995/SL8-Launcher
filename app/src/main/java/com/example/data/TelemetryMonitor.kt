@@ -45,6 +45,13 @@ class TelemetryMonitor(private val context: Context) {
         val streamLabel: String
     )
 
+    private data class BatterySnapshot(
+        val percent: Int,
+        val isCharging: Boolean,
+        val isPluggedIn: Boolean,
+        val powerSourceLabel: String
+    )
+
     fun observeTelemetry(): Flow<DeviceTelemetry> {
         return combine(
             observeBattery(),
@@ -62,8 +69,10 @@ class TelemetryMonitor(private val context: Context) {
             }
             DeviceTelemetry(
                 carrierName = resolvedCarrier,
-                batteryPercent = battery.first,
-                isCharging = battery.second,
+                batteryPercent = battery.percent,
+                isCharging = battery.isCharging,
+                isPluggedIn = battery.isPluggedIn,
+                powerSourceLabel = battery.powerSourceLabel,
                 isWifiConnected = net.isWifiConnected,
                 wifiLabel = if (net.isWifiConnected) "WIFI" else "OFF",
                 isCellularConnected = net.isCellularConnected,
@@ -135,16 +144,37 @@ class TelemetryMonitor(private val context: Context) {
         }
     }
 
-    private fun observeBattery(): Flow<Pair<Int, Boolean>> = callbackFlow {
-        fun extractBattery(intent: Intent?): Pair<Int, Boolean> {
-            if (intent == null) return 100 to false
+    private fun observeBattery(): Flow<BatterySnapshot> = callbackFlow {
+        fun extractBattery(intent: Intent?, forcePlugged: Boolean? = null): BatterySnapshot {
+            if (intent == null) {
+                return BatterySnapshot(
+                    percent = 100,
+                    isCharging = forcePlugged == true,
+                    isPluggedIn = forcePlugged == true,
+                    powerSourceLabel = if (forcePlugged == true) "AC FAST" else "BATTERY"
+                )
+            }
             val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
             val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
             val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+            val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
             val pct = if (level >= 0) ((level * 100f) / scale).toInt().coerceIn(0, 100) else 100
-            val charging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+            val pluggedIn = forcePlugged ?: (plugged != 0 || status == BatteryManager.BATTERY_STATUS_CHARGING)
+            val charging = pluggedIn || status == BatteryManager.BATTERY_STATUS_CHARGING ||
                 status == BatteryManager.BATTERY_STATUS_FULL
-            return pct to charging
+            val sourceLabel = when {
+                !pluggedIn -> "BATTERY"
+                (plugged and BatteryManager.BATTERY_PLUGGED_WIRELESS) != 0 -> "WIRELESS"
+                (plugged and BatteryManager.BATTERY_PLUGGED_AC) != 0 -> "AC FAST"
+                (plugged and BatteryManager.BATTERY_PLUGGED_USB) != 0 -> "USB POWER"
+                else -> "POWER LINK"
+            }
+            return BatterySnapshot(
+                percent = pct,
+                isCharging = charging,
+                isPluggedIn = pluggedIn,
+                powerSourceLabel = sourceLabel
+            )
         }
 
         val initialIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -152,11 +182,25 @@ class TelemetryMonitor(private val context: Context) {
 
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) {
-                trySend(extractBattery(intent))
+                when (intent?.action) {
+                    Intent.ACTION_POWER_CONNECTED -> {
+                        val sticky = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                        trySend(extractBattery(sticky, forcePlugged = true))
+                    }
+                    Intent.ACTION_POWER_DISCONNECTED -> {
+                        val sticky = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                        trySend(extractBattery(sticky, forcePlugged = false))
+                    }
+                    else -> trySend(extractBattery(intent))
+                }
             }
         }
 
-        val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_BATTERY_CHANGED)
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {

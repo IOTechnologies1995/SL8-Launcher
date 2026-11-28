@@ -33,6 +33,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.AvailableWidgetProvider
 import com.example.ime.Sl8EnterKeyResolver
 import com.example.model.BatteryWidgetStyle
+import com.example.model.ChargingAnimationStyle
 import com.example.model.ClockFontStyle
 import com.example.model.ClockScaleMode
 import com.example.model.ClockToneMode
@@ -58,8 +59,11 @@ import com.example.model.Sl8WallpaperPreset
 import com.example.model.Sl8WidgetEntry
 import com.example.model.SlotLocation
 import com.example.ui.components.AppContextSheet
+import com.example.ui.components.AppMatrixDrawer
 import com.example.ui.components.CyberDock
 import com.example.ui.components.Sl8BuiltInKeyboard
+import com.example.ui.components.Sl8ChargingAnimationOverlay
+import com.example.ui.components.Sl8SuggestionType
 import com.example.ui.components.Sl8WidgetPickerSheet
 import com.example.ui.components.Sl8WordSuggester
 import com.example.ui.screens.LauncherHomeScreen
@@ -255,8 +259,8 @@ class ExampleRobolectricTest {
     }
 
     @Test
-    fun `home screen swipe up opens all apps swipe down opens notification center and hold opens settings`() {
-        var drawerOpened = false
+    fun `home screen swipe from right opens all apps swipe down opens notification center and hold opens settings`() {
+        var drawerOpenCount = 0
         var notificationsExpanded = false
         var settingsOpened = false
 
@@ -266,7 +270,7 @@ class ExampleRobolectricTest {
                     uiState = baseReadyState(),
                     onAppTap = { _, _ -> },
                     onAppLongPress = { _, _ -> },
-                    onOpenDrawer = { drawerOpened = true },
+                    onOpenDrawer = { drawerOpenCount++ },
                     onCloseDrawer = {},
                     onShowKeyboard = {},
                     onHideKeyboard = {},
@@ -303,8 +307,17 @@ class ExampleRobolectricTest {
             }
         }
 
+        // Swipe up should NO LONGER open the drawer
         composeRule.onNodeWithTag("home_long_press_surface").performTouchInput { swipeUp() }
-        assertTrue("Swipe up should open All Apps drawer", drawerOpened)
+        assertEquals("Swipe up should not open All Apps drawer", 0, drawerOpenCount)
+
+        // Swiping from right to left opens All Apps drawer
+        composeRule.onNodeWithTag("home_long_press_surface").performTouchInput { swipeLeft() }
+        assertEquals("Right-to-left swipe should open All Apps drawer", 1, drawerOpenCount)
+
+        // Right-edge handle is visible and opens All Apps drawer
+        composeRule.onNodeWithTag("home_right_drawer_edge_handle").assertIsDisplayed().performClick()
+        assertEquals("Right-edge handle click should open All Apps drawer", 2, drawerOpenCount)
 
         composeRule.onNodeWithTag("home_long_press_surface").performTouchInput { swipeDown() }
         assertTrue("Swipe down should expand Notification Center", notificationsExpanded)
@@ -1190,5 +1203,279 @@ class ExampleRobolectricTest {
         composeRule.onNodeWithTag("hud_weather_widget").assertExists()
         composeRule.onNodeWithTag("context_uninstall_app").performScrollTo().assertIsDisplayed().performClick()
         assertEquals("com.test.customapp", uninstalledPkg)
+    }
+
+    @Test
+    fun `precision typing stabilizes key tap and spacebar trackpad moves cursor up down left right`() {
+        val typed = mutableListOf<String>()
+        val cursorMoves = mutableListOf<Pair<Int, Int>>()
+
+        composeRule.setContent {
+            Sl8Theme {
+                Box(modifier = Modifier.size(width = 390.dp, height = 380.dp)) {
+                    Sl8BuiltInKeyboard(
+                        onKeyPress = { typed.add(it) },
+                        onBackspace = {},
+                        onMoveCursor2D = { dx, dy -> cursorMoves.add(dx to dy) },
+                        precisionTyping = true,
+                        onClear = {},
+                        onSubmit = {},
+                        onHide = {}
+                    )
+                }
+            }
+        }
+
+        // Slight finger roll inside precision typing still types the pressed key without triggering swipe
+        val surfaceBounds = composeRule.onNodeWithTag("keyboard_touch_surface").fetchSemanticsNode().boundsInRoot
+        val keyGBounds = composeRule.onNodeWithTag("key_G").fetchSemanticsNode().boundsInRoot
+        val centerG = keyGBounds.center - surfaceBounds.topLeft
+        composeRule.onNodeWithTag("keyboard_touch_surface").performTouchInput {
+            down(pointerId = 0, position = centerG)
+            moveBy(pointerId = 0, delta = androidx.compose.ui.geometry.Offset(14f, 6f))
+            up(pointerId = 0)
+        }
+        composeRule.waitForIdle()
+        assertEquals(listOf("g"), typed)
+
+        // 2D Spacebar cursor control: right, left, down, up
+        composeRule.onNodeWithTag("key_space").performTouchInput {
+            down(center)
+            moveBy(androidx.compose.ui.geometry.Offset(50f, 0f))
+            moveBy(androidx.compose.ui.geometry.Offset(-90f, 0f))
+            moveBy(androidx.compose.ui.geometry.Offset(0f, 55f))
+            moveBy(androidx.compose.ui.geometry.Offset(0f, -100f))
+            up()
+        }
+        composeRule.waitForIdle()
+
+        assertTrue("Expected cursor right movement (dx > 0)", cursorMoves.any { it.first > 0 })
+        assertTrue("Expected cursor left movement (dx < 0)", cursorMoves.any { it.first < 0 })
+        assertTrue("Expected cursor down movement (dy > 0)", cursorMoves.any { it.second > 0 })
+        assertTrue("Expected cursor up movement (dy < 0)", cursorMoves.any { it.second < 0 })
+    }
+
+    @Test
+    fun `enter key resolver performs done and go for single line and explicit action fields`() {
+        val singleLineUnspecified = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT
+            imeOptions = EditorInfo.IME_ACTION_UNSPECIFIED
+        }
+        val specDone = Sl8EnterKeyResolver.resolve(singleLineUnspecified, KeyboardEnterKeyMode.SMART_AUTO)
+        assertTrue(specDone.performEditorAction)
+        assertEquals(EditorInfo.IME_ACTION_DONE, specDone.actionId)
+        assertEquals("DONE", specDone.label)
+
+        val uriField = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            imeOptions = EditorInfo.IME_ACTION_UNSPECIFIED
+        }
+        val specGo = Sl8EnterKeyResolver.resolve(uriField, KeyboardEnterKeyMode.SMART_AUTO)
+        assertTrue(specGo.performEditorAction)
+        assertEquals(EditorInfo.IME_ACTION_GO, specGo.actionId)
+        assertEquals("GO", specGo.label)
+
+        // Explicit IME_ACTION_GO even on a Compose/WebView field with MULTI_LINE flag still acts as GO
+        val explicitGoWithMulti = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            imeOptions = EditorInfo.IME_ACTION_GO
+        }
+        val specExplicitGo = Sl8EnterKeyResolver.resolve(explicitGoWithMulti, KeyboardEnterKeyMode.SMART_AUTO)
+        assertTrue(specExplicitGo.performEditorAction)
+        assertEquals(EditorInfo.IME_ACTION_GO, specExplicitGo.actionId)
+        assertEquals("GO", specExplicitGo.label)
+    }
+
+    @Test
+    fun `predictive text confirms typed word and adds unknown words to personal dictionary`() {
+        val initial = Sl8WordSuggester.suggestRich(
+            textBeforeCursor = "sl8cyber",
+            spellCheckEnabled = true,
+            customDictionary = emptySet()
+        )
+        assertTrue("Slot 0 should offer adding unknown word to dictionary", initial.isNotEmpty())
+        assertEquals("sl8cyber", initial.first().word)
+        assertEquals(Sl8SuggestionType.ADD_TO_DICTIONARY, initial.first().type)
+
+        var confirmedWord: String? = null
+        var addedWord: String? = null
+        composeRule.setContent {
+            Sl8Theme {
+                Box(modifier = Modifier.size(width = 390.dp, height = 380.dp)) {
+                    Sl8BuiltInKeyboard(
+                        onKeyPress = {},
+                        onBackspace = {},
+                        onClear = {},
+                        onSubmit = {},
+                        onHide = {},
+                        suggestionsEnabled = true,
+                        richSuggestions = initial,
+                        onConfirmWord = { confirmedWord = it },
+                        onAddDictionaryWord = { addedWord = it }
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("suggestion_chip_0").performClick()
+        assertEquals("sl8cyber", addedWord)
+        assertEquals("sl8cyber", confirmedWord)
+
+        // Once saved to personal dictionary, word is recognized as known and never auto-corrected away (returns null = no change)
+        val customDict = setOf("sl8cyber")
+        assertEquals(null, Sl8WordSuggester.autoCorrectWord("sl8cyber", customDictionary = customDict))
+        val afterAdd = Sl8WordSuggester.suggestRich(
+            textBeforeCursor = "sl8cyber",
+            spellCheckEnabled = true,
+            customDictionary = customDict
+        )
+        assertEquals(Sl8SuggestionType.CONFIRM_TYPED, afterAdd.first().type)
+    }
+
+    @Test
+    fun `app drawer navigates right to left across horizontal pages with page counter`() {
+        val manyApps = (1..28).map { i ->
+            InstalledApp(
+                packageName = "com.test.app$i",
+                activityName = "com.test.app$i.MainActivity",
+                label = "App $i",
+                glyphCategory = GlyphCategory.TERMINAL,
+                monochromeBitmap = null,
+                originalBitmap = null
+            )
+        }
+
+        composeRule.setContent {
+            Sl8Theme {
+                Box(modifier = Modifier.size(width = 390.dp, height = 740.dp)) {
+                    AppMatrixDrawer(
+                        isOpen = true,
+                        isKeyboardOpen = false,
+                        apps = manyApps,
+                        searchQuery = "",
+                        gridColumns = 4,
+                        iconTone = IconToneMode.CYAN,
+                        iconRenderMode = IconRenderMode.MINIMAL_INTERPRETED,
+                        iconOverrides = emptyMap(),
+                        glowingSlotKey = null,
+                        onShowKeyboard = {},
+                        onHideKeyboard = {},
+                        onToggleKeyboard = {},
+                        onAppendChar = {},
+                        onBackspace = {},
+                        onClearSearch = {},
+                        onSubmitSearch = {},
+                        onAppTap = { _, _ -> },
+                        onAppLongPress = {},
+                        onClose = {}
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("drawer_app_pager").assertIsDisplayed()
+        composeRule.onNodeWithTag("drawer_page_indicator").assertIsDisplayed()
+        composeRule.onNodeWithTag("drawer_page_counter").assertTextEquals("PAGE 01 / 03")
+
+        // Swipe right-to-left to move to page 2
+        composeRule.onNodeWithTag("drawer_app_pager").performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("drawer_page_counter").assertTextEquals("PAGE 02 / 03")
+    }
+
+    @Test
+    fun `custom charging animation overlay renders live telemetry and dismisses on tap`() {
+        var dismissed = false
+
+        composeRule.setContent {
+            Sl8Theme {
+                Box(modifier = Modifier.size(width = 390.dp, height = 780.dp)) {
+                    Sl8ChargingAnimationOverlay(
+                        visible = true,
+                        batteryPercent = 88,
+                        powerSourceLabel = "AC FAST CHARGE",
+                        style = ChargingAnimationStyle.PLASMA_SURGE,
+                        durationSec = 10,
+                        onDismiss = { dismissed = true }
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("sl8_charging_animation_overlay").assertIsDisplayed()
+        composeRule.onNodeWithTag("charging_percent_readout", useUnmergedTree = true).assertTextEquals("88%")
+        composeRule.onNodeWithTag("charging_power_source_label", useUnmergedTree = true).assertTextEquals("AC FAST CHARGE")
+        composeRule.onNodeWithTag("sl8_charging_animation_overlay").performClick()
+        assertTrue("Tapping charging animation overlay should dismiss it", dismissed)
+    }
+
+    @Test
+    fun `home settings configures charging animation style duration and preview`() {
+        var selectedStyle = ChargingAnimationStyle.CYBER_REACTOR
+        var selectedDuration = 5
+        var previewClicked = false
+
+        composeRule.setContent {
+            Sl8Theme {
+                LauncherHomeScreen(
+                    uiState = baseReadyState(
+                        preferences = LauncherPreferences(
+                            chargingAnimationEnabled = true,
+                            chargingAnimationStyle = selectedStyle,
+                            chargingAnimationDurationSec = selectedDuration
+                        )
+                    ).copy(isSettingsOpen = true),
+                    onAppTap = { _, _ -> },
+                    onAppLongPress = { _, _ -> },
+                    onOpenDrawer = {},
+                    onCloseDrawer = {},
+                    onShowKeyboard = {},
+                    onHideKeyboard = {},
+                    onToggleKeyboard = {},
+                    onAppendSearchText = {},
+                    onBackspaceSearch = {},
+                    onClearSearch = {},
+                    onSubmitSearchLaunch = {},
+                    onOpenSettings = {},
+                    onCloseSettings = {},
+                    onOpenMappings = {},
+                    onCloseMappings = {},
+                    onDismissDefaultDialog = {},
+                    onDismissContextMenu = {},
+                    onLaunchImmediate = {},
+                    onStartReassignSlot = { _, _ -> },
+                    onConfirmReassignSlot = {},
+                    onCancelReassignSlot = {},
+                    onOpenIconOverridePicker = {},
+                    onSetAppIconOverride = { _, _ -> },
+                    onCloseIconOverridePicker = {},
+                    onTogglePinHome = {},
+                    onTogglePinDock = {},
+                    onOpenAppInfo = {},
+                    onSetIconTone = {},
+                    onSetIconRenderMode = {},
+                    onSetGridColumns = {},
+                    onSetGlowDuration = {},
+                    onSetDefaultLauncher = {},
+                    onSetupSystemKeyboard = {},
+                    onResetLayout = {},
+                    onSetChargingAnimationStyle = { selectedStyle = it },
+                    onSetChargingAnimationDurationSec = { selectedDuration = it },
+                    onPreviewChargingAnimation = { previewClicked = true }
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("charging_style_surge_pill").performScrollTo().performClick()
+        assertEquals(ChargingAnimationStyle.PLASMA_SURGE, selectedStyle)
+
+        composeRule.onNodeWithTag("charging_dur_15_pill").performScrollTo().performClick()
+        assertEquals(15, selectedDuration)
+
+        composeRule.onNodeWithTag("charging_dur_0_pill").performScrollTo().performClick()
+        assertEquals(0, selectedDuration)
+
+        composeRule.onNodeWithTag("charging_anim_preview_button").performScrollTo().performClick()
+        assertTrue("Preview button should trigger live charging animation", previewClicked)
     }
 }

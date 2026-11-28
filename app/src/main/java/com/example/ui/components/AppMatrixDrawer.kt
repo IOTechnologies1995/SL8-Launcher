@@ -10,16 +10,18 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.displayCutoutPadding
@@ -32,13 +34,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Keyboard
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Widgets
@@ -47,8 +48,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -59,6 +62,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.model.AppIconOverride
 import com.example.model.IconRenderMode
@@ -70,10 +74,13 @@ import com.example.ui.theme.CyanSubtle
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.GunmetalSilver
 import com.example.ui.theme.HairlineSilver
+import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.ObsidianElevated
 import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.TitaniumSilver
+import kotlinx.coroutines.launch
+import java.util.Locale
 
 @Composable
 fun AppMatrixDrawer(
@@ -106,6 +113,7 @@ fun AppMatrixDrawer(
     onVoiceClick: (() -> Unit)? = null,
     isVoiceListening: Boolean = false,
     onReplaceSearchWord: (String) -> Unit = {},
+    onAddDictionaryWord: (String) -> Unit = {},
     onOpenKeyboardSettings: (() -> Unit)? = null,
     onCycleKeyboardLayout: (() -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -131,8 +139,8 @@ fun AppMatrixDrawer(
 
     AnimatedVisibility(
         visible = isOpen,
-        enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
-        exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut(),
+        enter = slideInHorizontally(initialOffsetX = { it }) + fadeIn(),
+        exit = slideOutHorizontally(targetOffsetX = { it }) + fadeOut(),
         modifier = modifier
     ) {
         Box(
@@ -141,9 +149,9 @@ fun AppMatrixDrawer(
                 .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            ObsidianVoid.copy(alpha = 0.84f),
-                            ObsidianSurface.copy(alpha = 0.88f),
-                            ObsidianVoid.copy(alpha = 0.92f)
+                            ObsidianVoid.copy(alpha = 0.86f),
+                            ObsidianSurface.copy(alpha = 0.90f),
+                            ObsidianVoid.copy(alpha = 0.94f)
                         )
                     )
                 )
@@ -153,6 +161,8 @@ fun AppMatrixDrawer(
             contentAlignment = Alignment.TopCenter
         ) {
             val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+            val coroutineScope = rememberCoroutineScope()
+
             Column(
                 modifier = Modifier
                     .widthIn(max = if (isLandscape) 860.dp else 680.dp)
@@ -164,14 +174,22 @@ fun AppMatrixDrawer(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
                 ) {
-                    // Sharp drag handle to dismiss All Apps drawer
+                    // Sharp cyber top bar — swipe left-to-right to dismiss drawer back to Home
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .pointerInput(Unit) {
-                                detectVerticalDragGestures { _, dragAmount ->
-                                    if (dragAmount > 28f) onClose()
-                                }
+                                var totalDragX = 0f
+                                detectHorizontalDragGestures(
+                                    onDragStart = { totalDragX = 0f },
+                                    onHorizontalDrag = { _, dragAmount ->
+                                        totalDragX += dragAmount
+                                        if (totalDragX > 48f) {
+                                            totalDragX = 0f
+                                            onClose()
+                                        }
+                                    }
+                                )
                             }
                             .padding(
                                 top = if (isLandscape) 4.dp else 10.dp,
@@ -179,12 +197,17 @@ fun AppMatrixDrawer(
                             ),
                         contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .width(46.dp)
-                                .height(3.dp)
-                                .background(GunmetalSilver, RectangleShape)
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(46.dp)
+                                    .height(3.dp)
+                                    .background(ElectricCyan.copy(alpha = 0.72f), RectangleShape)
+                            )
+                        }
                     }
 
                     // Sharp Cyber Search Bar + Keyboard Toggle + Independent Keyboard Settings + Close
@@ -342,7 +365,7 @@ fun AppMatrixDrawer(
                             }
                         }
 
-                        // Close All Apps Drawer
+                        // Close All Apps Drawer (slides back to right edge)
                         IconButton(
                             onClick = onClose,
                             modifier = Modifier
@@ -357,7 +380,7 @@ fun AppMatrixDrawer(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.KeyboardArrowDown,
+                                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                                     contentDescription = stringResource(R.string.cd_close_drawer),
                                     tint = CyberWhite
                                 )
@@ -365,11 +388,13 @@ fun AppMatrixDrawer(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(if (isLandscape) 6.dp else 14.dp))
+                    Spacer(modifier = Modifier.height(if (isLandscape) 6.dp else 12.dp))
 
                     if (apps.isEmpty()) {
                         Box(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -394,30 +419,148 @@ fun AppMatrixDrawer(
                             }
                         }
                     } else {
-                        LazyVerticalGrid(
-                            columns = GridCells.Fixed(gridColumns),
-                            contentPadding = PaddingValues(top = 6.dp, bottom = 18.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        // Horizontal Right-to-Left Paged App Matrix (no vertical scroll)
+                        BoxWithConstraints(
                             modifier = Modifier
-                                .fillMaxSize()
+                                .weight(1f)
+                                .fillMaxWidth()
                                 .testTag("drawer_app_grid")
                         ) {
-                            items(
-                                items = apps,
-                                key = { it.uniqueKey }
-                            ) { app ->
-                                val slotKey = "drawer:${app.uniqueKey}"
-                                Box(contentAlignment = Alignment.Center) {
-                                    GlowingAppIcon(
-                                        app = app,
-                                        iconTone = iconTone,
-                                        iconRenderMode = iconRenderMode,
-                                        iconOverride = iconOverrides[app.uniqueKey],
-                                        isGlowing = glowingSlotKey == slotKey,
-                                        onTap = { onAppTap(app, slotKey) },
-                                        onLongPress = { onAppLongPress(app) },
-                                        testTag = "drawer_icon_${app.packageName}"
+                            val safeCols = gridColumns.coerceIn(3, 6)
+                            val indicatorFooterDp = 36f
+                            val usableHeightDp = (maxHeight.value - indicatorFooterDp).coerceAtLeast(160f)
+                            val rowSlotHeightDp = if (isLandscape) 94f else 102f
+                            val rowsPerPage = (usableHeightDp / rowSlotHeightDp).toInt().coerceIn(
+                                if (isLandscape) 2 else 3,
+                                6
+                            )
+                            val itemsPerPage = (safeCols * rowsPerPage).coerceAtLeast(safeCols)
+                            val pages = remember(apps, itemsPerPage) {
+                                apps.chunked(itemsPerPage)
+                            }
+                            val pageCount = pages.size.coerceAtLeast(1)
+                            val pagerState = rememberPagerState(
+                                initialPage = 0,
+                                pageCount = { pageCount }
+                            )
+
+                            LaunchedEffect(searchQuery) {
+                                if (pagerState.currentPage != 0) {
+                                    pagerState.scrollToPage(0)
+                                }
+                            }
+                            LaunchedEffect(pageCount) {
+                                if (pagerState.currentPage >= pageCount) {
+                                    pagerState.scrollToPage((pageCount - 1).coerceAtLeast(0))
+                                }
+                            }
+
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                HorizontalPager(
+                                    state = pagerState,
+                                    beyondViewportPageCount = 1,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                        .testTag("drawer_app_pager")
+                                ) { pageIndex ->
+                                    val pageApps = pages.getOrNull(pageIndex).orEmpty()
+                                    val appRows = remember(pageApps, safeCols) {
+                                        pageApps.chunked(safeCols)
+                                    }
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(top = 4.dp, bottom = 6.dp)
+                                            .testTag("drawer_page_$pageIndex"),
+                                        verticalArrangement = Arrangement.spacedBy(if (isLandscape) 8.dp else 12.dp)
+                                    ) {
+                                        appRows.forEach { rowApps ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalAlignment = Alignment.Top
+                                            ) {
+                                                rowApps.forEach { app ->
+                                                    val slotKey = "drawer:${app.uniqueKey}"
+                                                    Box(
+                                                        modifier = Modifier.weight(1f),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        GlowingAppIcon(
+                                                            app = app,
+                                                            iconTone = iconTone,
+                                                            iconRenderMode = iconRenderMode,
+                                                            iconOverride = iconOverrides[app.uniqueKey],
+                                                            isGlowing = glowingSlotKey == slotKey,
+                                                            onTap = { onAppTap(app, slotKey) },
+                                                            onLongPress = { onAppLongPress(app) },
+                                                            testTag = "drawer_icon_${app.packageName}"
+                                                        )
+                                                    }
+                                                }
+                                                repeat((safeCols - rowApps.size).coerceAtLeast(0)) {
+                                                    Spacer(modifier = Modifier.weight(1f))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Cyber Horizontal Page Indicator Strip
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(34.dp)
+                                        .padding(vertical = 4.dp)
+                                        .testTag("drawer_page_indicator"),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = String.format(
+                                            Locale.US,
+                                            "PAGE %02d / %02d",
+                                            (pagerState.currentPage + 1).coerceAtMost(pageCount),
+                                            pageCount
+                                        ),
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontSize = 10.sp,
+                                        letterSpacing = 1.sp,
+                                        color = ElectricCyan,
+                                        modifier = Modifier.testTag("drawer_page_counter")
+                                    )
+
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        for (idx in 0 until pageCount) {
+                                            val active = idx == pagerState.currentPage
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(if (active) 22.dp else 10.dp)
+                                                    .height(4.dp)
+                                                    .background(
+                                                        if (active) ElectricCyan else GunmetalSilver.copy(alpha = 0.65f),
+                                                        RectangleShape
+                                                    )
+                                                    .clickable {
+                                                        coroutineScope.launch {
+                                                            pagerState.animateScrollToPage(idx)
+                                                        }
+                                                    }
+                                                    .testTag("drawer_page_dot_$idx")
+                                            )
+                                        }
+                                    }
+
+                                    Text(
+                                        text = stringResource(R.string.drawer_swipe_pages_hint),
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontSize = 9.sp,
+                                        letterSpacing = 0.8.sp,
+                                        color = TitaniumSilver.copy(alpha = 0.72f)
                                     )
                                 }
                             }
@@ -433,13 +576,15 @@ fun AppMatrixDrawer(
                     textBeforeCursor,
                     appLabels,
                     preferences.keyboardSuggestionsEnabled,
-                    preferences.keyboardSpellCheckEnabled
+                    preferences.keyboardSpellCheckEnabled,
+                    preferences.keyboardCustomDictionary
                 ) {
                     if (preferences.keyboardSuggestionsEnabled) {
                         Sl8WordSuggester.suggestRich(
                             textBeforeCursor = textBeforeCursor,
                             extraVocabulary = appLabels,
-                            spellCheckEnabled = preferences.keyboardSpellCheckEnabled
+                            spellCheckEnabled = preferences.keyboardSpellCheckEnabled,
+                            customDictionary = preferences.keyboardCustomDictionary
                         )
                     } else {
                         emptyList()
@@ -458,6 +603,7 @@ fun AppMatrixDrawer(
                         onBackspaceWord = onBackspaceWord,
                         onMoveCursor = onMoveCursor,
                         swipeEnabled = preferences.keyboardSwipeEnabled,
+                        precisionTyping = preferences.keyboardPrecisionTyping,
                         onSwipeWord = { topWord, _ ->
                             val spacer = if (textBeforeCursor.isNotEmpty() && !textBeforeCursor.last().isWhitespace()) " " else ""
                             onAppendChar(spacer + topWord)
@@ -483,6 +629,8 @@ fun AppMatrixDrawer(
                         suggestionsEnabled = preferences.keyboardSuggestionsEnabled,
                         richSuggestions = drawerRichSuggestions,
                         onSuggestionSelected = onReplaceSearchWord,
+                        onConfirmWord = onReplaceSearchWord,
+                        onAddDictionaryWord = onAddDictionaryWord,
                         soundProfile = preferences.keyboardSoundProfile,
                         keyShape = preferences.keyboardKeyShape,
                         layoutMode = preferences.keyboardLayoutMode,

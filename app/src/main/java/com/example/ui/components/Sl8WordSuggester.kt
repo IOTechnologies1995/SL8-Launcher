@@ -2,14 +2,26 @@ package com.example.ui.components
 
 import java.util.Locale
 
+enum class Sl8SuggestionType {
+    PREDICTION,
+    SPELL_CORRECTION,
+    CONFIRM_TYPED,
+    ADD_TO_DICTIONARY
+}
+
 data class Sl8SuggestionItem(
     val word: String,
-    val isSpellCorrection: Boolean = false
+    val isSpellCorrection: Boolean = false,
+    val type: Sl8SuggestionType = if (isSpellCorrection) {
+        Sl8SuggestionType.SPELL_CORRECTION
+    } else {
+        Sl8SuggestionType.PREDICTION
+    }
 )
 
 /**
- * Offline low-latency word prediction, Damerau-Levenshtein spell checker, and swipe decoder
- * for SL8 Cyber Keyboard.
+ * Offline low-latency word prediction, Damerau-Levenshtein spell checker, personal dictionary
+ * integration, and swipe decoder for SL8 Cyber Keyboard.
  */
 object Sl8WordSuggester {
 
@@ -139,6 +151,16 @@ object Sl8WordSuggester {
     private val indexedByFirstChar: Map<Char, List<String>> = coreDictionary.groupBy { it.first() }
 
     /**
+     * Checks whether [word] is already known in the built-in or user's personal dictionary.
+     */
+    fun isKnownWord(word: String, customDictionary: Set<String> = emptySet()): Boolean {
+        val lower = word.trim().lowercase(Locale.US)
+        if (lower.isEmpty()) return false
+        return dictionarySet.contains(lower) ||
+            customDictionary.any { it.equals(lower, ignoreCase = true) }
+    }
+
+    /**
      * Extracts the active partial token immediately preceding the cursor.
      */
     fun extractCurrentWord(textBeforeCursor: String): String {
@@ -157,12 +179,15 @@ object Sl8WordSuggester {
 
     /**
      * Returns an automatic spell-check correction when [word] is a clear typo or contraction
-     * omission, or null if the word is already valid or ambiguous.
+     * omission, or null if the word is already valid, saved in [customDictionary], or ambiguous.
      */
-    fun autoCorrectWord(word: String): String? {
+    fun autoCorrectWord(
+        word: String,
+        customDictionary: Set<String> = emptySet()
+    ): String? {
         if (word.length < 2 || word.any { it.isDigit() }) return null
         val lower = word.lowercase(Locale.US)
-        if (dictionarySet.contains(lower)) return null
+        if (isKnownWord(lower, customDictionary)) return null
 
         val isAllUpper = word.length > 1 && word.all { !it.isLetter() || it.isUpperCase() }
         val isTitleCase = word.firstOrNull()?.isUpperCase() == true && !isAllUpper
@@ -173,17 +198,19 @@ object Sl8WordSuggester {
 
         // Only auto-correct words >= 3 chars via single Damerau-Levenshtein transposition/edit
         if (lower.length < 3) return null
-        val match = findSpellCheckMatches(lower, limit = 1).firstOrNull() ?: return null
+        val match = findSpellCheckMatches(lower, customDictionary = customDictionary, limit = 1)
+            .firstOrNull() ?: return null
         return formatCasing(match, isAllUpper, isTitleCase)
     }
 
     /**
-     * Generates structured suggestions with spell-check correction flags so the keyboard can
-     * visually highlight spelling fixes.
+     * Generates structured suggestions including a verbatim confirm / add-to-dictionary chip
+     * so users can always confirm their exact typed word or add custom terms to their dictionary.
      */
     fun suggestRich(
         textBeforeCursor: String,
         extraVocabulary: List<String> = emptyList(),
+        customDictionary: Set<String> = emptySet(),
         spellCheckEnabled: Boolean = true,
         limit: Int = 3
     ): List<Sl8SuggestionItem> {
@@ -205,28 +232,56 @@ object Sl8WordSuggester {
         val ranked = ArrayList<Sl8SuggestionItem>(limit + 2)
         val seen = HashSet<String>(limit + 4)
 
-        fun push(word: String, isCorrection: Boolean) {
+        fun push(word: String, type: Sl8SuggestionType) {
             val key = word.lowercase(Locale.US)
             if (seen.add(key)) {
-                ranked.add(Sl8SuggestionItem(word = word, isSpellCorrection = isCorrection))
+                ranked.add(
+                    Sl8SuggestionItem(
+                        word = word,
+                        isSpellCorrection = type == Sl8SuggestionType.SPELL_CORRECTION,
+                        type = type
+                    )
+                )
             }
         }
 
-        // 1. Direct known typo / contraction spell check takes slot 0 when spell check is enabled
-        if (spellCheckEnabled) {
+        // 0. Always give the user a direct verbatim Confirm or Confirm + Add-to-Dictionary chip
+        val known = isKnownWord(currentWord, customDictionary)
+        val canSaveToDictionary = !known && currentWord.length >= 2 && currentWord.any { it.isLetter() }
+        push(
+            word = currentWord,
+            type = if (canSaveToDictionary) {
+                Sl8SuggestionType.ADD_TO_DICTIONARY
+            } else {
+                Sl8SuggestionType.CONFIRM_TYPED
+            }
+        )
+
+        // 1. Direct known typo / contraction spell check when spell check is enabled and not user-saved
+        if (spellCheckEnabled && !known && ranked.size < limit) {
             commonTypos[queryLower]?.let { fix ->
-                push(formatCasing(fix, isAllUpper, isTitleCase), isCorrection = true)
+                push(formatCasing(fix, isAllUpper, isTitleCase), Sl8SuggestionType.SPELL_CORRECTION)
             }
         }
 
-        // 2. Dynamic context matches (e.g., installed apps)
+        // 2. Personal Dictionary prefix matches (prioritized right after confirm/typo)
+        if (customDictionary.isNotEmpty() && ranked.size < limit) {
+            customDictionary
+                .asSequence()
+                .filter { it.startsWith(queryLower, ignoreCase = true) && !it.equals(currentWord, ignoreCase = true) }
+                .sortedBy { it.length }
+                .take(limit - ranked.size)
+                .forEach { push(it, Sl8SuggestionType.PREDICTION) }
+        }
+
+        // 3. Dynamic context matches (e.g., installed apps)
         if (extraVocabulary.isNotEmpty() && ranked.size < limit) {
             extraVocabulary
                 .asSequence()
                 .filter { it.startsWith(queryLower, ignoreCase = true) }
                 .sortedBy { it.length }
                 .take(limit - ranked.size)
-                .forEach { push(it, isCorrection = false) }
+                .forEach { push(it, Sl8SuggestionType.PREDICTION) }
 
             if (ranked.size < limit) {
                 extraVocabulary
@@ -234,26 +289,30 @@ object Sl8WordSuggester {
                     .filter { !it.startsWith(queryLower, ignoreCase = true) && it.contains(queryLower, ignoreCase = true) }
                     .sortedBy { it.length }
                     .take(limit - ranked.size)
-                    .forEach { push(it, isCorrection = false) }
+                    .forEach { push(it, Sl8SuggestionType.PREDICTION) }
             }
         }
 
-        // 3. Exact & prefix dictionary matches
+        // 4. Exact & prefix dictionary matches
         if (ranked.size < limit) {
             val bucket = indexedByFirstChar[queryLower[0]].orEmpty()
             for (word in bucket) {
                 if (word == queryLower || word.startsWith(queryLower)) {
-                    push(formatCasing(word, isAllUpper, isTitleCase), isCorrection = false)
+                    push(formatCasing(word, isAllUpper, isTitleCase), Sl8SuggestionType.PREDICTION)
                     if (ranked.size >= limit) break
                 }
             }
         }
 
-        // 4. Damerau-Levenshtein spell check (adjacent swaps, missing/extra/wrong letter)
-        if (spellCheckEnabled && queryLower.length >= 2 && ranked.size < limit) {
-            val corrections = findSpellCheckMatches(queryLower, limit = limit - ranked.size)
+        // 5. Damerau-Levenshtein spell check (adjacent swaps, missing/extra/wrong letter)
+        if (spellCheckEnabled && !known && queryLower.length >= 2 && ranked.size < limit) {
+            val corrections = findSpellCheckMatches(
+                queryLower = queryLower,
+                customDictionary = customDictionary,
+                limit = limit - ranked.size
+            )
             corrections.forEach { word ->
-                push(formatCasing(word, isAllUpper, isTitleCase), isCorrection = true)
+                push(formatCasing(word, isAllUpper, isTitleCase), Sl8SuggestionType.SPELL_CORRECTION)
             }
         }
 
@@ -266,19 +325,35 @@ object Sl8WordSuggester {
     fun suggest(
         textBeforeCursor: String,
         extraVocabulary: List<String> = emptyList(),
+        customDictionary: Set<String> = emptySet(),
         spellCheckEnabled: Boolean = true,
         limit: Int = 3
     ): List<String> {
         return suggestRich(
             textBeforeCursor = textBeforeCursor,
             extraVocabulary = extraVocabulary,
+            customDictionary = customDictionary,
             spellCheckEnabled = spellCheckEnabled,
             limit = limit
         ).map { it.word }
     }
 
-    private fun findSpellCheckMatches(queryLower: String, limit: Int): List<String> {
+    private fun findSpellCheckMatches(
+        queryLower: String,
+        customDictionary: Set<String> = emptySet(),
+        limit: Int
+    ): List<String> {
         val candidates = ArrayList<Pair<String, Int>>()
+        for (word in customDictionary) {
+            val lower = word.lowercase(Locale.US)
+            val lenDiff = kotlin.math.abs(lower.length - queryLower.length)
+            if (lenDiff > 1) continue
+            val score = damerauOneEditScore(queryLower, lower)
+            if (score <= 2) {
+                val firstCharPenalty = if (lower.firstOrNull() == queryLower.firstOrNull()) 0 else 1
+                candidates.add(word to (score * 2 + firstCharPenalty))
+            }
+        }
         for (word in coreDictionary) {
             val lenDiff = kotlin.math.abs(word.length - queryLower.length)
             if (lenDiff > 1) continue
@@ -292,6 +367,7 @@ object Sl8WordSuggester {
         return candidates
             .sortedBy { it.second }
             .map { it.first }
+            .distinctBy { it.lowercase(Locale.US) }
             .take(limit)
     }
 
