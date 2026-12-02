@@ -1,6 +1,15 @@
 package com.example.ui.components
 
 import android.content.res.Configuration
+import android.content.Intent
+import android.provider.Settings
+import android.media.AudioManager
+import android.content.Context
+import android.app.Activity
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.Slider
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import android.view.KeyEvent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
@@ -126,6 +135,7 @@ fun HudHeader(
 ) {
     var currentTimeMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     var isIslandExpanded by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -213,7 +223,7 @@ fun HudHeader(
                         lineHeight = clockFontSize * 1.04f,
                         letterSpacing = if (preferences.clockFontStyle == ClockFontStyle.JETBRAINS_MONO) 2.sp else 4.sp
                     ),
-                    modifier = Modifier.testTag("hud_clock_text")
+                    modifier = Modifier.clickable { openSl8Companion(context, "CLK", Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)) }.testTag("hud_clock_text")
                 )
 
                 if (amPmStr.isNotEmpty()) {
@@ -241,12 +251,14 @@ fun HudHeader(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             if (preferences.batteryWidgetEnabled) {
+                                Box(Modifier.clickable { runCatching { context.startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) } }) {
                                 HudBatteryWidget(
                                     percent = telemetry.batteryPercent,
                                     isCharging = telemetry.isCharging,
                                     style = preferences.batteryWidgetStyle,
                                     showStatus = preferences.batteryWidgetShowStatus
                                 )
+                                }
                             }
                             if (preferences.weatherEnabled) {
                                 HudWeatherChip(
@@ -256,7 +268,7 @@ fun HudHeader(
                                     isDay = preferences.weatherIsDay,
                                     cityName = preferences.weatherCityName,
                                     isLoading = isWeatherLoading,
-                                    onClick = onWeatherClick
+                                    onClick = { if (!openSl8Companion(context, "STRMCHSR", null)) onWeatherClick() }
                                 )
                             }
                         }
@@ -312,6 +324,7 @@ private fun CyberStatusBar(
     onToggleIsland: () -> Unit,
     onMediaKey: (Int) -> Unit
 ) {
+    var controlsExpanded by remember { mutableStateOf(false) }
     val carrierLabel = telemetry.carrierName
         .trim()
         .ifBlank { stringResource(R.string.hud_carrier_fallback) }
@@ -326,7 +339,8 @@ private fun CyberStatusBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(ObsidianVoid.copy(alpha = 0.88f))
+                .background(ObsidianVoid.copy(alpha = 0.48f))
+                .pointerInput(Unit) { detectVerticalDragGestures { change, amount -> if (kotlin.math.abs(amount) > 3f) { change.consume(); controlsExpanded = amount > 0 } } }
                 .border(0.75.dp, HairlineSilver, RectangleShape)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -398,6 +412,7 @@ private fun CyberStatusBar(
                 )
             }
 
+            Text(if (controlsExpanded) "−" else "+", color = ElectricCyan, modifier = Modifier.clickable { controlsExpanded = !controlsExpanded }.padding(10.dp))
             Spacer(modifier = Modifier.width(6.dp))
 
             // 5. Far Right: Now Playing Dynamic Island Pill
@@ -408,6 +423,8 @@ private fun CyberStatusBar(
                 onClick = onToggleIsland
             )
         }
+
+        if (controlsExpanded) Sl8ControlPanel()
 
         // Expandable Dynamic Island Cyber Media Transport Tray
         AnimatedVisibility(
@@ -1000,5 +1017,36 @@ private fun weatherIconForCode(code: Int?, isDay: Boolean): ImageVector {
         71, 73, 75, 77, 85, 86 -> Icons.Outlined.AcUnit
         95, 96, 99 -> Icons.Outlined.Thunderstorm
         else -> if (isDay) Icons.Outlined.WbSunny else Icons.Outlined.Cloud
+    }
+}
+
+
+private fun openSl8Companion(context: Context, label: String, fallback: Intent?): Boolean {
+    val pm = context.packageManager
+    val target = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+        .firstOrNull { it.loadLabel(pm).toString().equals(label, true) || it.loadLabel(pm).toString().equals("$label V2", true) }
+    val intent = target?.let { pm.getLaunchIntentForPackage(it.activityInfo.packageName) } ?: fallback ?: return false
+    return runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
+}
+
+@Composable
+private fun Sl8ControlPanel() {
+    val context = LocalContext.current
+    val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+    var volume by remember { mutableStateOf(audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat()) }
+    val window = (context as? Activity)?.window
+    var brightness by remember { mutableStateOf(window?.attributes?.screenBrightness?.takeIf { it >= 0f } ?: 0.5f) }
+    Column(Modifier.fillMaxWidth().background(ObsidianVoid.copy(alpha = 0.55f)).border(0.8.dp, ElectricCyan.copy(alpha = 0.65f), RectangleShape).padding(12.dp)) {
+        Text("SL8 // CONTROL CENTER", color = ElectricCyan)
+        Text("MEDIA VOLUME", color = CyberWhite)
+        Slider(value = volume, onValueChange = { volume = it; audio.setStreamVolume(AudioManager.STREAM_MUSIC, it.roundToInt(), 0) }, valueRange = 0f..max.toFloat())
+        Text("LAUNCHER BRIGHTNESS", color = CyberWhite)
+        Slider(value = brightness, onValueChange = { brightness = it; window?.let { w -> w.attributes = w.attributes.apply { screenBrightness = it } } }, valueRange = 0.05f..1f)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            listOf("WI-FI" to Settings.ACTION_WIFI_SETTINGS, "BLUETOOTH" to Settings.ACTION_BLUETOOTH_SETTINGS, "SYSTEM" to Settings.ACTION_SETTINGS).forEach { (label, action) ->
+                Text(label, color = ElectricCyan, modifier = Modifier.clickable { runCatching { context.startActivity(Intent(action)) } }.padding(vertical = 12.dp))
+            }
+        }
     }
 }
