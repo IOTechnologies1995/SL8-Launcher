@@ -574,7 +574,7 @@ fun KeyboardSettingsContent(
                     label = "CRYSTAL",
                     selected = preferences.keyboardSoundProfile == KeyboardSoundProfile.CRYSTAL,
                     onClick = {
-                        soundEngine.play(Sl8KeySound.STANDARD, KeyboardSoundProfile.CRYSTAL)
+                        if (preferences.keyboardSoundEnabled) soundEngine.play(Sl8KeySound.STANDARD, KeyboardSoundProfile.CRYSTAL)
                         onKeyboardSoundProfileChange(KeyboardSoundProfile.CRYSTAL)
                     },
                     modifier = Modifier
@@ -585,7 +585,7 @@ fun KeyboardSettingsContent(
                     label = "MECH",
                     selected = preferences.keyboardSoundProfile == KeyboardSoundProfile.MECH,
                     onClick = {
-                        soundEngine.play(Sl8KeySound.STANDARD, KeyboardSoundProfile.MECH)
+                        if (preferences.keyboardSoundEnabled) soundEngine.play(Sl8KeySound.STANDARD, KeyboardSoundProfile.MECH)
                         onKeyboardSoundProfileChange(KeyboardSoundProfile.MECH)
                     },
                     modifier = Modifier
@@ -596,7 +596,7 @@ fun KeyboardSettingsContent(
                     label = "QUANTUM",
                     selected = preferences.keyboardSoundProfile == KeyboardSoundProfile.QUANTUM,
                     onClick = {
-                        soundEngine.play(Sl8KeySound.STANDARD, KeyboardSoundProfile.QUANTUM)
+                        if (preferences.keyboardSoundEnabled) soundEngine.play(Sl8KeySound.STANDARD, KeyboardSoundProfile.QUANTUM)
                         onKeyboardSoundProfileChange(KeyboardSoundProfile.QUANTUM)
                     },
                     modifier = Modifier
@@ -607,7 +607,7 @@ fun KeyboardSettingsContent(
                     label = "SOFT",
                     selected = preferences.keyboardSoundProfile == KeyboardSoundProfile.SOFT_TICK,
                     onClick = {
-                        soundEngine.play(Sl8KeySound.STANDARD, KeyboardSoundProfile.SOFT_TICK)
+                        if (preferences.keyboardSoundEnabled) soundEngine.play(Sl8KeySound.STANDARD, KeyboardSoundProfile.SOFT_TICK)
                         onKeyboardSoundProfileChange(KeyboardSoundProfile.SOFT_TICK)
                     },
                     modifier = Modifier
