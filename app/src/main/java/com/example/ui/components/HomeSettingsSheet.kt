@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -447,6 +448,33 @@ fun HomeSettingsSheet(
                 title = stringResource(R.string.home_section_wallpaper),
                 icon = Icons.Outlined.Wallpaper
             ) {
+                val context = LocalContext.current
+                SheetActionRow(
+                    icon = Icons.Outlined.Wallpaper,
+                    label = "System / Live Wallpaper",
+                    badgeText = if (preferences.wallpaperPreset == Sl8WallpaperPreset.SYSTEM) "ACTIVE" else null,
+                    accent = if (preferences.wallpaperPreset == Sl8WallpaperPreset.SYSTEM) ElectricCyan else CyberWhite,
+                    onClick = { onWallpaperPresetChange(Sl8WallpaperPreset.SYSTEM) },
+                    testTag = "wallpaper_system_button"
+                )
+                SheetActionRow(
+                    icon = Icons.Outlined.AddPhotoAlternate,
+                    label = "Browse SKN wallpapers",
+                    badgeText = null,
+                    accent = CyberWhite,
+                    onClick = {
+                        val intent = context.packageManager.getLaunchIntentForPackage("com.aistudio.skn.cyb8x")
+                        if (intent != null) {
+                            onWallpaperPresetChange(Sl8WallpaperPreset.SYSTEM)
+                            runCatching { context.startActivity(intent) }.onFailure {
+                                android.widget.Toast.makeText(context, "Unable to open SKN", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        } else {
+                            android.widget.Toast.makeText(context, "Install SKN from AXIS first", android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    testTag = "wallpaper_skn_button"
+                )
                 SettingSubGroupLabel(stringResource(R.string.settings_wallpaper_animated_title))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
