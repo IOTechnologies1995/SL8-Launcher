@@ -1022,9 +1022,12 @@ private fun weatherIconForCode(code: Int?, isDay: Boolean): ImageVector {
 
 private fun openSl8Companion(context: Context, label: String, fallback: Intent?): Boolean {
     val pm = context.packageManager
-    val target = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-        .firstOrNull { it.loadLabel(pm).toString().equals(label, true) || it.loadLabel(pm).toString().equals("$label V2", true) }
-    val intent = target?.let { pm.getLaunchIntentForPackage(it.activityInfo.packageName) } ?: fallback ?: return false
+    val packageName = when (label) {
+        "CLK" -> "com.aistudio.clk.x7k9qm"
+        "STRMCHSR" -> "com.aistudio.strmchsr.kxmvqr"
+        else -> return false
+    }
+    val intent = pm.getLaunchIntentForPackage(packageName) ?: fallback ?: return false
     return runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
 }
 
