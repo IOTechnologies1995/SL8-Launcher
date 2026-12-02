@@ -198,9 +198,9 @@ object Sl8WordSuggester {
 
         // Only auto-correct words >= 3 chars via single Damerau-Levenshtein transposition/edit
         if (lower.length < 3) return null
-        val match = findSpellCheckMatches(lower, customDictionary = customDictionary, limit = 1)
-            .firstOrNull() ?: return null
-        return formatCasing(match, isAllUpper, isTitleCase)
+        // Unknown words may be valid names or vocabulary outside the bundled lexicon.
+        // Offer edit-distance matches as suggestions, never silently replace them.
+        return null
     }
 
     /**
@@ -247,7 +247,7 @@ object Sl8WordSuggester {
 
         // 0. Always give the user a direct verbatim Confirm or Confirm + Add-to-Dictionary chip
         val known = isKnownWord(currentWord, customDictionary)
-        val canSaveToDictionary = !known && currentWord.length >= 2 && currentWord.any { it.isLetter() }
+        val canSaveToDictionary = false
         push(
             word = currentWord,
             type = if (canSaveToDictionary) {
