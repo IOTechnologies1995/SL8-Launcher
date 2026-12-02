@@ -134,7 +134,8 @@ enum class Sl8WallpaperPreset {
     ANIM_DATA_MATRIX,
     ANIM_ORBITAL_RADAR,
     ANIM_NEURAL_WAVE,
-    CUSTOM;
+    CUSTOM,
+    SYSTEM;
 
     val isAnimated: Boolean
         get() = when (this) {
