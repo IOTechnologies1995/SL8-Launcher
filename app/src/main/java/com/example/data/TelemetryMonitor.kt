@@ -61,7 +61,7 @@ class TelemetryMonitor(private val context: Context) {
         ) { battery, net, cell, audio ->
             val effectiveLevel = when {
                 cell.signalLevel >= 0 -> cell.signalLevel
-                net.isCellularConnected -> 3
+                net.isCellularConnected -> -1
                 else -> -1
             }
             val resolvedCarrier = cell.carrierName.ifBlank {
@@ -247,7 +247,8 @@ class TelemetryMonitor(private val context: Context) {
             }
 
             override fun onLost(network: Network) {
-                trySend(readTransports())
+                // Re-read after Android has removed the lost network from its snapshot.
+                Handler(Looper.getMainLooper()).post { trySend(readTransports()) }
             }
 
             override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
@@ -291,7 +292,7 @@ class TelemetryMonitor(private val context: Context) {
             }
             return CellularSnapshot(
                 carrierName = readCarrierName(),
-                signalLevel = if (level >= 0) level.coerceIn(0, 4) else if (simReady) 2 else -1,
+                signalLevel = if (level >= 0) level.coerceIn(0, 4) else -1,
                 isSimReady = simReady
             )
         }
@@ -335,7 +336,7 @@ class TelemetryMonitor(private val context: Context) {
                     val level = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && signalStrength != null) {
                         signalStrength.level.coerceIn(0, 4)
                     } else {
-                        if (simReady) 2 else -1
+                        -1
                     }
                     trySend(
                         CellularSnapshot(
