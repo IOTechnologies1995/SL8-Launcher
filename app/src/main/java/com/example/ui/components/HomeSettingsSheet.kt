@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -179,7 +181,7 @@ fun HomeSettingsSheet(
             }
 
             // 01 // CLOCK & WEATHER
-            SettingsSectionCard(
+            Sl8CollapsibleSettingsSection(
                 title = stringResource(R.string.home_section_clock_weather),
                 icon = Icons.Outlined.Schedule
             ) {
@@ -444,7 +446,7 @@ fun HomeSettingsSheet(
             }
 
             // 02 // WALLPAPER BACKDROP
-            SettingsSectionCard(
+            Sl8CollapsibleSettingsSection(
                 title = stringResource(R.string.home_section_wallpaper),
                 icon = Icons.Outlined.Wallpaper
             ) {
@@ -574,7 +576,7 @@ fun HomeSettingsSheet(
             }
 
             // 03 // CHARGING ANIMATION
-            SettingsSectionCard(
+            Sl8CollapsibleSettingsSection(
                 title = stringResource(R.string.home_section_charging),
                 icon = Icons.Outlined.Bolt
             ) {
@@ -706,7 +708,7 @@ fun HomeSettingsSheet(
             }
 
             // 04 // ICONS & GRID MATRIX
-            SettingsSectionCard(
+            Sl8CollapsibleSettingsSection(
                 title = stringResource(R.string.home_section_icons_grid),
                 icon = Icons.Outlined.Widgets
             ) {
@@ -800,7 +802,7 @@ fun HomeSettingsSheet(
             }
 
             // 04 // WIDGETS, FOLDERS & SYSTEM
-            SettingsSectionCard(
+            Sl8CollapsibleSettingsSection(
                 title = stringResource(R.string.home_section_workspace),
                 icon = Icons.Outlined.Home
             ) {
@@ -941,6 +943,32 @@ private fun ClockLivePreviewBox(preferences: LauncherPreferences) {
                         .background(colonColor)
                 )
             }
+        }
+    }
+}
+
+
+@Composable
+private fun Sl8CollapsibleSettingsSection(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    content: @Composable () -> Unit
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().background(ObsidianElevated)
+                .clickable { expanded = !expanded }.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(icon, contentDescription = null, tint = ElectricCyan)
+            Text(title, modifier = Modifier.weight(1f), color = CyberWhite)
+            Text(if (expanded) "−" else "+", color = ElectricCyan)
+        }
+        if (expanded) {
+            Column(modifier = Modifier.fillMaxWidth().padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
         }
     }
 }
