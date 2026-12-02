@@ -5,7 +5,6 @@ import android.content.Intent
 import android.provider.Settings
 import android.media.AudioManager
 import android.content.Context
-import android.app.Activity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.Slider
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -1035,14 +1034,10 @@ private fun Sl8ControlPanel() {
     val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
     var volume by remember { mutableStateOf(audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat()) }
-    val window = (context as? Activity)?.window
-    var brightness by remember { mutableStateOf(window?.attributes?.screenBrightness?.takeIf { it >= 0f } ?: 0.5f) }
     Column(Modifier.fillMaxWidth().background(ObsidianVoid.copy(alpha = 0.55f)).border(0.8.dp, ElectricCyan.copy(alpha = 0.65f), RectangleShape).padding(12.dp)) {
         Text("SL8 // CONTROL CENTER", color = ElectricCyan)
         Text("MEDIA VOLUME", color = CyberWhite)
         Slider(value = volume, onValueChange = { volume = it; audio.setStreamVolume(AudioManager.STREAM_MUSIC, it.roundToInt(), 0) }, valueRange = 0f..max.toFloat())
-        Text("LAUNCHER BRIGHTNESS", color = CyberWhite)
-        Slider(value = brightness, onValueChange = { brightness = it; window?.let { w -> w.attributes = w.attributes.apply { screenBrightness = it } } }, valueRange = 0.05f..1f)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             listOf("WI-FI" to Settings.ACTION_WIFI_SETTINGS, "BLUETOOTH" to Settings.ACTION_BLUETOOTH_SETTINGS, "SYSTEM" to Settings.ACTION_SETTINGS).forEach { (label, action) ->
                 Text(label, color = ElectricCyan, modifier = Modifier.clickable { runCatching { context.startActivity(Intent(action)) } }.padding(vertical = 12.dp))
