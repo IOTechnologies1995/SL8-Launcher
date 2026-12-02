@@ -801,9 +801,7 @@ fun Sl8BuiltInKeyboard(
                     if (onToggleSound != null) {
                         IconButton(
                             onClick = {
-                                if (!soundEnabled) {
-                                    soundEngine.play(Sl8KeySound.STANDARD, soundProfile)
-                                }
+                                // Sound toggle itself is silent.
                                 if (hapticEnabled) {
                                     hapticEngine.trigger(Sl8HapticStrength.KEY_ACTION, view, level = hapticLevel)
                                 }
@@ -971,12 +969,14 @@ fun Sl8BuiltInKeyboard(
                         val standardSwipeSlopPx = 22.dp.toPx()
                         val precisionSwipeSlopPx = 36.dp.toPx()
                         val gapSnapRadiusPx = 14.dp.toPx()
+                        val precisionGapSnapRadiusPx = 4.dp.toPx()
                         val precisionSwitchInsetPx = 8.dp.toPx()
 
                         fun resolveKey(localPt: Offset): MultiTouchKeySlot? {
                             val gridCoords = surfaceCoords?.takeIf { it.isAttached } ?: return null
                             var closest: MultiTouchKeySlot? = null
-                            var bestEdgeDist = gapSnapRadiusPx
+                            val snapRadius = if (latestPrecisionTyping) precisionGapSnapRadiusPx else gapSnapRadiusPx
+                            var bestEdgeDist = snapRadius
                             var bestCenterDist = Float.MAX_VALUE
                             for (slot in keySlots.values) {
                                 val childCoords = slot.coords?.takeIf { it.isAttached } ?: continue
@@ -989,7 +989,7 @@ fun Sl8BuiltInKeyboard(
                                 val clampedX = localPt.x.coerceIn(r.left, r.right)
                                 val clampedY = localPt.y.coerceIn(r.top, r.bottom)
                                 val edgeDist = hypot(localPt.x - clampedX, localPt.y - clampedY)
-                                if (edgeDist <= gapSnapRadiusPx) {
+                                if (edgeDist <= snapRadius) {
                                     val centerDist = hypot(localPt.x - r.center.x, localPt.y - r.center.y)
                                     if (edgeDist < bestEdgeDist - 1.5f ||
                                         (abs(edgeDist - bestEdgeDist) <= 1.5f && centerDist < bestCenterDist)
@@ -1144,7 +1144,7 @@ fun Sl8BuiltInKeyboard(
 
                                         // Precision Typing hysteresis: ignore accidental border thumb-roll when releasing
                                         if (!finger.isSwiping && hit != null && hit.id != finger.currentSlotId) {
-                                            val allowSwitch = !isPrecision || isDeepInsideKey(hit, pos)
+                                            val allowSwitch = !isPrecision
                                             if (allowSwitch) {
                                                 decPress(finger.currentSlotId)
                                                 finger.currentSlotId = hit.id
