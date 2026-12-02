@@ -246,6 +246,7 @@ fun LauncherHomeScreen(
 ) {
     val activeWallpaperPreset = (uiState as? LauncherUiState.Ready)?.preferences?.wallpaperPreset
         ?: Sl8WallpaperPreset.OBSIDIAN_HORIZON
+    val useSystemWallpaper = activeWallpaperPreset == Sl8WallpaperPreset.SYSTEM
     val customWallpaperPath = (uiState as? LauncherUiState.Ready)?.preferences?.customWallpaperPath
     val customWallpaperBitmap by produceState<ImageBitmap?>(
         initialValue = null,
@@ -271,11 +272,12 @@ fun LauncherHomeScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(ObsidianVoid)
+            .background(if (useSystemWallpaper) Color.Transparent else ObsidianVoid)
     ) {
         // Futuristic Cyber Wallpaper Layer (Custom Photo / Preinstalled Live Animation / Preinstalled Static Art)
         val bitmapToRender = customWallpaperBitmap
         when {
+            useSystemWallpaper -> Unit
             bitmapToRender != null -> {
                 Image(
                     bitmap = bitmapToRender,
@@ -317,10 +319,10 @@ fun LauncherHomeScreen(
                 .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            ObsidianVoid.copy(alpha = 0.78f),
+                            ObsidianVoid.copy(alpha = if (useSystemWallpaper) 0.22f else 0.78f),
                             Color.Transparent,
-                            ObsidianVoid.copy(alpha = 0.56f),
-                            ObsidianVoid.copy(alpha = 0.92f)
+                            ObsidianVoid.copy(alpha = if (useSystemWallpaper) 0.12f else 0.56f),
+                            ObsidianVoid.copy(alpha = if (useSystemWallpaper) 0.35f else 0.92f)
                         )
                     )
                 )
