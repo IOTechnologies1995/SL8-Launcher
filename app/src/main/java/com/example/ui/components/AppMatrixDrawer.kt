@@ -426,12 +426,12 @@ fun AppMatrixDrawer(
                                 .fillMaxWidth()
                                 .testTag("drawer_app_grid")
                         ) {
-                            val safeCols = gridColumns.coerceIn(3, 6)
+                            val safeCols = gridColumns.coerceIn(3, (maxWidth.value / 100f).toInt().coerceIn(3, 6))
                             val indicatorFooterDp = 36f
                             val usableHeightDp = (maxHeight.value - indicatorFooterDp).coerceAtLeast(160f)
-                            val rowSlotHeightDp = if (isLandscape) 94f else 102f
+                            val rowSlotHeightDp = if (isLandscape) 120f else 126f
                             val rowsPerPage = (usableHeightDp / rowSlotHeightDp).toInt().coerceIn(
-                                if (isLandscape) 2 else 3,
+                                1,
                                 6
                             )
                             val itemsPerPage = (safeCols * rowsPerPage).coerceAtLeast(safeCols)
@@ -487,6 +487,7 @@ fun AppMatrixDrawer(
                                                         modifier = Modifier.weight(1f),
                                                         contentAlignment = Alignment.Center
                                                     ) {
+                                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                                         GlowingAppIcon(
                                                             app = app,
                                                             iconTone = iconTone,
@@ -495,8 +496,12 @@ fun AppMatrixDrawer(
                                                             isGlowing = glowingSlotKey == slotKey,
                                                             onTap = { onAppTap(app, slotKey) },
                                                             onLongPress = { onAppLongPress(app) },
+                                                            tileSize = 68.dp,
+                                                            glyphSize = 36.dp,
                                                             testTag = "drawer_icon_${app.packageName}"
                                                         )
+                                                        Text(app.label, color = CyberWhite, fontSize = 12.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                                        }
                                                     }
                                                 }
                                                 repeat((safeCols - rowApps.size).coerceAtLeast(0)) {
