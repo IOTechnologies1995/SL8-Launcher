@@ -73,4 +73,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "alpha-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" app/build/outputs/apk/debug/*.apk --target "$GITHUB_SHA" --title "${GITHUB_REPOSITORY##*/} Alpha ${GITHUB_RUN_NUMBER}" --prerelease --notes "Experimental debug APK. Signing may differ between builds."
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/debug/*.apk)
+          if [ "${#apks[@]}" -ne 1 ]; then
+            echo "Expected exactly one debug APK" >&2
+            exit 1
+          fi
+          AAPT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/aapt"
+          BADGING="$("$AAPT" dump badging "${apks[0]}")"
+          VERSION_NAME="$(printf '%s\n' "$BADGING" | sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p")"
+          VERSION_CODE="$(printf '%s\n' "$BADGING" | sed -n "s/^package:.*versionCode='\([^']*\)'.*/\1/p")"
+          if [ -z "$VERSION_NAME" ] || ! [[ "$VERSION_CODE" =~ ^[0-9]+$ ]]; then
+            echo "Could not read APK version metadata" >&2
+            exit 1
+          fi
+          gh release create "alpha-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" "${apks[0]}" --target "$GITHUB_SHA" --title "${GITHUB_REPOSITORY##*/} ${VERSION_NAME}" --prerelease --notes "Experimental debug APK. Android versionCode: ${VERSION_CODE}. Signing may differ between builds."
