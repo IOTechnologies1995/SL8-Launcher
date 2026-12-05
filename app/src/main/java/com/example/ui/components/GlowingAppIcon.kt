@@ -96,6 +96,9 @@ fun GlowingAppIcon(
     enableCombinedClick: Boolean = true,
     testTag: String = "app_icon_${app.packageName}"
 ) {
+    val glass = com.example.ui.theme.LocalSl8Personalization.current?.glassIcons == true
+    val accent = androidx.compose.material3.MaterialTheme.colorScheme.primary
+    val bright = if (accent == ElectricCyan) CyanBright else androidx.compose.ui.graphics.lerp(accent, Color.White, 0.35f)
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val launchDesc = stringResource(R.string.cd_app_icon, app.label)
@@ -113,20 +116,20 @@ fun GlowingAppIcon(
 
     val restingGlyphColor = when (iconTone) {
         IconToneMode.SILVER -> CyberWhite
-        IconToneMode.CYAN -> ElectricCyan
+        IconToneMode.CYAN -> accent
     }
 
     val activeGlyphColor by animateColorAsState(
-        targetValue = if (activeHighlight) CyanBright else restingGlyphColor,
+        targetValue = if (activeHighlight) bright else restingGlyphColor,
         animationSpec = tween(durationMillis = 120),
         label = "sl8_glyph_tint"
     )
 
     val borderColor by animateColorAsState(
         targetValue = when {
-            isDropTarget -> CyanBright
-            isGlowing -> ElectricCyan
-            else -> HairlineSilver
+            isDropTarget -> bright
+            isGlowing -> accent
+            else -> if (glass) Color.White.copy(alpha = 0.38f) else HairlineSilver
         },
         animationSpec = tween(durationMillis = 120),
         label = "sl8_border_color"
@@ -134,9 +137,9 @@ fun GlowingAppIcon(
 
     val containerColor by animateColorAsState(
         targetValue = when {
-            isDropTarget -> ElectricCyan.copy(alpha = 0.24f)
-            isGlowing -> ElectricCyan.copy(alpha = 0.16f)
-            else -> ObsidianSurface.copy(alpha = 0.80f)
+            isDropTarget -> accent.copy(alpha = 0.24f)
+            isGlowing -> accent.copy(alpha = 0.16f)
+            else -> if (glass) Color.White.copy(alpha = 0.06f) else ObsidianSurface.copy(alpha = 0.80f)
         },
         animationSpec = tween(durationMillis = 120),
         label = "sl8_container_color"
@@ -159,8 +162,8 @@ fun GlowingAppIcon(
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            ElectricCyan.copy(alpha = 0.56f * glowProgress),
-                            ElectricCyan.copy(alpha = 0.20f * glowProgress),
+                            accent.copy(alpha = 0.56f * glowProgress),
+                            accent.copy(alpha = 0.20f * glowProgress),
                             Color.Transparent
                         ),
                         center = center,
@@ -172,7 +175,7 @@ fun GlowingAppIcon(
 
                 val ringInset = (1f - glowProgress) * 5.dp.toPx()
                 drawRect(
-                    color = CyanBright.copy(alpha = 0.85f * glowProgress),
+                    color = bright.copy(alpha = 0.85f * glowProgress),
                     topLeft = Offset(ringInset, ringInset),
                     size = Size(
                         width = size.width - ringInset * 2f,
@@ -188,7 +191,7 @@ fun GlowingAppIcon(
                 interactionSource = interactionSource,
                 indication = ripple(
                     bounded = true,
-                    color = ElectricCyan
+                    color = accent
                 ),
                 role = Role.Button,
                 onClick = {
@@ -218,7 +221,7 @@ fun GlowingAppIcon(
                 .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            ObsidianElevated.copy(alpha = if (activeHighlight) 0.94f else 0.78f),
+                            if (glass) Color.White.copy(alpha = if (activeHighlight) 0.22f else 0.14f) else ObsidianElevated.copy(alpha = if (activeHighlight) 0.94f else 0.78f),
                             containerColor
                         )
                     )
@@ -232,7 +235,7 @@ fun GlowingAppIcon(
                     // Subtle cyber corner accent ticks on top-left and bottom-right
                     val tick = 5.dp.toPx()
                     val stroke = 1.4.dp.toPx()
-                    val tickColor = if (activeHighlight) ElectricCyan else ElectricCyan.copy(alpha = 0.45f)
+                    val tickColor = if (activeHighlight) accent else accent.copy(alpha = 0.45f)
                     drawLine(tickColor, Offset(0f, stroke / 2f), Offset(tick, stroke / 2f), stroke)
                     drawLine(tickColor, Offset(stroke / 2f, 0f), Offset(stroke / 2f, tick), stroke)
                     drawLine(
