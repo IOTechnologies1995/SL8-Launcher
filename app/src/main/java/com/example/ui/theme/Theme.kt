@@ -37,12 +37,33 @@ private val Sl8Shapes = Shapes(
 
 @Composable
 fun Sl8Theme(
+    personalization: Sl8Personalization? = null,
     content: @Composable () -> Unit
 ) {
+    val surface = personalization?.let { androidx.compose.ui.graphics.Color(it.pack.surface) } ?: ObsidianSurface
+    val accent = personalization?.accent ?: ElectricCyan
+    val background = androidx.compose.ui.graphics.lerp(surface, androidx.compose.ui.graphics.Color.Black, 0.65f)
+    val elevated = androidx.compose.ui.graphics.lerp(surface, androidx.compose.ui.graphics.Color.White, 0.09f)
+    val scheme = if (personalization == null || (personalization.pack == Sl8ThemePack.CYBER_CYAN && personalization.accent == ElectricCyan)) Sl8DarkColorScheme else Sl8DarkColorScheme.copy(
+        primary = personalization.accent,
+        onPrimary = if (personalization.accent.red * 0.299f + personalization.accent.green * 0.587f + personalization.accent.blue * 0.114f > 0.5f) ObsidianVoid else CyberWhite,
+        surface = surface,
+        background = background,
+        surfaceVariant = elevated,
+        secondaryContainer = elevated,
+        secondary = androidx.compose.ui.graphics.lerp(accent, CyberWhite, 0.65f),
+        tertiary = androidx.compose.ui.graphics.lerp(accent, TitaniumSilver, 0.65f),
+        outline = androidx.compose.ui.graphics.lerp(surface, accent, 0.35f),
+        outlineVariant = accent.copy(alpha = 0.26f),
+        primaryContainer = personalization.accent.copy(alpha = 0.15f),
+        onPrimaryContainer = personalization.accent
+    )
+    androidx.compose.runtime.CompositionLocalProvider(LocalSl8Personalization provides personalization) {
     MaterialTheme(
-        colorScheme = Sl8DarkColorScheme,
+        colorScheme = scheme,
         typography = Sl8Typography,
         shapes = Sl8Shapes,
         content = content
     )
+    }
 }

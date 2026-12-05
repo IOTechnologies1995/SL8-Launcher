@@ -758,6 +758,18 @@ class LauncherViewModel(
         interactionState.value = interactionState.value.copy(folderAddAppTargetId = null)
     }
 
+    fun swapHomeApps(source: InstalledApp, target: InstalledApp) {
+        val ready = uiState.value as? LauncherUiState.Ready ?: return
+        val keys = ready.homeApps.map { it.uniqueKey }.toMutableList()
+        val from = keys.indexOf(source.uniqueKey)
+        val to = keys.indexOf(target.uniqueKey)
+        if (from < 0 || to < 0 || from == to) return
+        val temp = keys[from]
+        keys[from] = keys[to]
+        keys[to] = temp
+        viewModelScope.launch { prefsRepository.setPinnedHomeKeys(keys) }
+    }
+
     fun mergeAppsIntoFolder(draggedApp: InstalledApp, targetApp: InstalledApp) {
         if (draggedApp.uniqueKey == targetApp.uniqueKey) return
         val ready = uiState.value as? LauncherUiState.Ready
@@ -1047,7 +1059,7 @@ class LauncherViewModel(
         val repo = weatherRepository ?: return
         viewModelScope.launch {
             val prefs = prefsRepository.preferencesFlow.first()
-            if (!prefs.weatherEnabled) return@launch
+            if (!prefs.weatherEnabled || interactionState.value.isWeatherLoading) return@launch
             val stale = System.currentTimeMillis() - prefs.weatherLastUpdatedMs > 20 * 60_000L
             if (!force && !stale && prefs.weatherTempC != null) return@launch
 

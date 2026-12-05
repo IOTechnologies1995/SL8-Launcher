@@ -18,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -118,6 +119,8 @@ fun AppMatrixDrawer(
     onCycleKeyboardLayout: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
+    val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     BackHandler(enabled = isOpen) {
         if (isKeyboardOpen) {
             onHideKeyboard()
@@ -149,9 +152,9 @@ fun AppMatrixDrawer(
                 .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            ObsidianVoid.copy(alpha = 0.86f),
-                            ObsidianSurface.copy(alpha = 0.90f),
-                            ObsidianVoid.copy(alpha = 0.94f)
+                            sl8Colors.background,
+                            sl8Colors.surface,
+                            sl8Colors.background
                         )
                     )
                 )
@@ -205,7 +208,7 @@ fun AppMatrixDrawer(
                                 modifier = Modifier
                                     .width(46.dp)
                                     .height(3.dp)
-                                    .background(ElectricCyan.copy(alpha = 0.72f), RectangleShape)
+                                    .background(themeAccent.copy(alpha = 0.72f), RectangleShape)
                             )
                         }
                     }
@@ -220,13 +223,13 @@ fun AppMatrixDrawer(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(if (isLandscape) 42.dp else 48.dp)
-                                .background(ObsidianElevated, RectangleShape)
+                                .background(sl8Colors.surfaceVariant, RectangleShape)
                                 .border(
                                     width = if (isKeyboardOpen || searchQuery.isNotEmpty()) 1.dp else 0.85.dp,
                                     color = if (isKeyboardOpen || searchQuery.isNotEmpty()) {
-                                        ElectricCyan.copy(alpha = 0.82f)
+                                        themeAccent.copy(alpha = 0.82f)
                                     } else {
-                                        HairlineSilver
+                                        sl8Colors.outlineVariant
                                     },
                                     shape = RectangleShape
                                 )
@@ -238,7 +241,7 @@ fun AppMatrixDrawer(
                             Icon(
                                 imageVector = Icons.Outlined.Search,
                                 contentDescription = null,
-                                tint = ElectricCyan,
+                                tint = themeAccent,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -253,14 +256,14 @@ fun AppMatrixDrawer(
                                             modifier = Modifier
                                                 .width(2.dp)
                                                 .height(16.dp)
-                                                .background(ElectricCyan.copy(alpha = cursorAlpha))
+                                                .background(themeAccent.copy(alpha = cursorAlpha))
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
                                     }
                                     Text(
                                         text = stringResource(R.string.drawer_search_placeholder),
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = TitaniumSilver.copy(alpha = 0.65f),
+                                        color = sl8Colors.onSurfaceVariant.copy(alpha = 0.65f),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -271,7 +274,7 @@ fun AppMatrixDrawer(
                                         Text(
                                             text = beforeCursor,
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = CyberWhite,
+                                            color = sl8Colors.onSurface,
                                             maxLines = 1,
                                             softWrap = false
                                         )
@@ -282,14 +285,14 @@ fun AppMatrixDrawer(
                                                 .padding(horizontal = 1.dp)
                                                 .width(2.dp)
                                                 .height(16.dp)
-                                                .background(ElectricCyan.copy(alpha = cursorAlpha))
+                                                .background(themeAccent.copy(alpha = cursorAlpha))
                                         )
                                     }
                                     if (afterCursor.isNotEmpty()) {
                                         Text(
                                             text = afterCursor,
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = CyberWhite,
+                                            color = sl8Colors.onSurface,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -306,7 +309,7 @@ fun AppMatrixDrawer(
                                     Icon(
                                         imageVector = Icons.Outlined.Close,
                                         contentDescription = stringResource(R.string.cd_clear_search),
-                                        tint = TitaniumSilver,
+                                        tint = sl8Colors.onSurfaceVariant,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
@@ -323,10 +326,10 @@ fun AppMatrixDrawer(
                             Box(
                                 modifier = Modifier
                                     .size(40.dp)
-                                    .background(if (isKeyboardOpen) CyanSubtle else ObsidianElevated, RectangleShape)
+                                    .background(if (isKeyboardOpen) themeAccent.copy(alpha = 0.15f) else sl8Colors.surfaceVariant, RectangleShape)
                                     .border(
                                         width = if (isKeyboardOpen) 1.dp else 0.75.dp,
-                                        color = if (isKeyboardOpen) ElectricCyan else HairlineSilver,
+                                        color = if (isKeyboardOpen) themeAccent else sl8Colors.outlineVariant,
                                         shape = RectangleShape
                                     ),
                                 contentAlignment = Alignment.Center
@@ -334,7 +337,7 @@ fun AppMatrixDrawer(
                                 Icon(
                                     imageVector = Icons.Outlined.Keyboard,
                                     contentDescription = stringResource(R.string.cd_keyboard_toggle),
-                                    tint = if (isKeyboardOpen) ElectricCyan else CyberWhite,
+                                    tint = if (isKeyboardOpen) themeAccent else sl8Colors.onSurface,
                                     modifier = Modifier.size(19.dp)
                                 )
                             }
@@ -351,14 +354,14 @@ fun AppMatrixDrawer(
                                 Box(
                                     modifier = Modifier
                                         .size(40.dp)
-                                        .background(ObsidianElevated, RectangleShape)
-                                        .border(0.75.dp, HairlineSilver, RectangleShape),
+                                        .background(sl8Colors.surfaceVariant, RectangleShape)
+                                        .border(0.75.dp, sl8Colors.outlineVariant, RectangleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Tune,
                                         contentDescription = stringResource(R.string.cd_keyboard_settings_button),
-                                        tint = ElectricCyan,
+                                        tint = themeAccent,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -375,14 +378,14 @@ fun AppMatrixDrawer(
                             Box(
                                 modifier = Modifier
                                     .size(40.dp)
-                                    .background(ObsidianElevated, RectangleShape)
-                                    .border(0.75.dp, HairlineSilver, RectangleShape),
+                                    .background(sl8Colors.surfaceVariant, RectangleShape)
+                                    .border(0.75.dp, sl8Colors.outlineVariant, RectangleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                                     contentDescription = stringResource(R.string.cd_close_drawer),
-                                    tint = CyberWhite
+                                    tint = sl8Colors.onSurface
                                 )
                             }
                         }
@@ -401,93 +404,43 @@ fun AppMatrixDrawer(
                                 Icon(
                                     imageVector = Icons.Outlined.Widgets,
                                     contentDescription = null,
-                                    tint = TitaniumSilver.copy(alpha = 0.55f),
+                                    tint = sl8Colors.onSurfaceVariant.copy(alpha = 0.55f),
                                     modifier = Modifier.size(40.dp)
                                 )
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Text(
                                     text = stringResource(R.string.drawer_empty_title),
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = CyberWhite
+                                    color = sl8Colors.onSurface
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = stringResource(R.string.drawer_empty_subtitle),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = TitaniumSilver
+                                    color = sl8Colors.onSurfaceVariant
                                 )
                             }
                         }
                     } else {
-                        // Horizontal Right-to-Left Paged App Matrix (no vertical scroll)
                         BoxWithConstraints(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .testTag("drawer_app_grid")
+                            modifier = Modifier.weight(1f).fillMaxWidth().testTag("drawer_app_grid")
                         ) {
-                            val safeCols = gridColumns.coerceIn(3, (maxWidth.value / 100f).toInt().coerceIn(3, 6))
-                            val indicatorFooterDp = 36f
-                            val usableHeightDp = (maxHeight.value - indicatorFooterDp).coerceAtLeast(160f)
-                            val rowSlotHeightDp = if (isLandscape) 120f else 126f
-                            val rowsPerPage = (usableHeightDp / rowSlotHeightDp).toInt().coerceIn(
-                                1,
-                                6
-                            )
-                            val itemsPerPage = (safeCols * rowsPerPage).coerceAtLeast(safeCols)
-                            val pages = remember(apps, itemsPerPage) {
-                                apps.chunked(itemsPerPage)
-                            }
-                            val pageCount = pages.size.coerceAtLeast(1)
-                            val pagerState = rememberPagerState(
-                                initialPage = 0,
-                                pageCount = { pageCount }
-                            )
-
-                            LaunchedEffect(searchQuery) {
-                                if (pagerState.currentPage != 0) {
-                                    pagerState.scrollToPage(0)
-                                }
-                            }
-                            LaunchedEffect(pageCount) {
-                                if (pagerState.currentPage >= pageCount) {
-                                    pagerState.scrollToPage((pageCount - 1).coerceAtLeast(0))
-                                }
-                            }
-
-                            Column(modifier = Modifier.fillMaxSize()) {
-                                HorizontalPager(
-                                    state = pagerState,
-                                    beyondViewportPageCount = 1,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxWidth()
-                                        .testTag("drawer_app_pager")
-                                ) { pageIndex ->
-                                    val pageApps = pages.getOrNull(pageIndex).orEmpty()
-                                    val appRows = remember(pageApps, safeCols) {
-                                        pageApps.chunked(safeCols)
-                                    }
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(top = 4.dp, bottom = 6.dp)
-                                            .testTag("drawer_page_$pageIndex"),
-                                        verticalArrangement = Arrangement.spacedBy(if (isLandscape) 8.dp else 12.dp)
-                                    ) {
-                                        appRows.forEach { rowApps ->
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                verticalAlignment = Alignment.Top
-                                            ) {
-                                                rowApps.forEach { app ->
-                                                    val slotKey = "drawer:${app.uniqueKey}"
-                                                    Box(
-                                                        modifier = Modifier.weight(1f),
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            val rows = ((maxHeight.value - 34f) / 120f).toInt().coerceIn(1, 6)
+                            val columns = remember(apps, rows) { apps.chunked(rows) }
+                            val state = androidx.compose.foundation.lazy.rememberLazyListState()
+                            LaunchedEffect(searchQuery) { if (columns.isNotEmpty()) state.scrollToItem(0) }
+                            Column(Modifier.fillMaxSize()) {
+                                androidx.compose.foundation.lazy.LazyRow(
+                                    state = state,
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
+                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    items(columns.size) { index ->
+                                        Column(Modifier.width(88.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            columns[index].forEach { app ->
+                                                val slotKey = "drawer:${app.uniqueKey}"
+                                                Column(Modifier.fillMaxWidth().height(110.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                                         GlowingAppIcon(
                                                             app = app,
                                                             iconTone = iconTone,
@@ -500,73 +453,19 @@ fun AppMatrixDrawer(
                                                             glyphSize = 36.dp,
                                                             testTag = "drawer_icon_${app.packageName}"
                                                         )
-                                                        Text(app.label, color = CyberWhite, fontSize = 12.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                                                        }
-                                                    }
-                                                }
-                                                repeat((safeCols - rowApps.size).coerceAtLeast(0)) {
-                                                    Spacer(modifier = Modifier.weight(1f))
+                                                        Text(app.label, modifier = Modifier.fillMaxWidth().height(36.dp), color = sl8Colors.onSurface, fontSize = 12.sp, minLines = 2, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                                 }
                                             }
                                         }
                                     }
                                 }
-
-                                // Cyber Horizontal Page Indicator Strip
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(34.dp)
-                                        .padding(vertical = 4.dp)
-                                        .testTag("drawer_page_indicator"),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = String.format(
-                                            Locale.US,
-                                            "PAGE %02d / %02d",
-                                            (pagerState.currentPage + 1).coerceAtMost(pageCount),
-                                            pageCount
-                                        ),
-                                        fontFamily = JetBrainsMonoFamily,
-                                        fontSize = 10.sp,
-                                        letterSpacing = 1.sp,
-                                        color = ElectricCyan,
-                                        modifier = Modifier.testTag("drawer_page_counter")
-                                    )
-
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        for (idx in 0 until pageCount) {
-                                            val active = idx == pagerState.currentPage
-                                            Box(
-                                                modifier = Modifier
-                                                    .width(if (active) 22.dp else 10.dp)
-                                                    .height(4.dp)
-                                                    .background(
-                                                        if (active) ElectricCyan else GunmetalSilver.copy(alpha = 0.65f),
-                                                        RectangleShape
-                                                    )
-                                                    .clickable {
-                                                        coroutineScope.launch {
-                                                            pagerState.animateScrollToPage(idx)
-                                                        }
-                                                    }
-                                                    .testTag("drawer_page_dot_$idx")
-                                            )
-                                        }
-                                    }
-
-                                    Text(
-                                        text = stringResource(R.string.drawer_swipe_pages_hint),
-                                        fontFamily = JetBrainsMonoFamily,
-                                        fontSize = 9.sp,
-                                        letterSpacing = 0.8.sp,
-                                        color = TitaniumSilver.copy(alpha = 0.72f)
-                                    )
+                                BoxWithConstraints(Modifier.fillMaxWidth().height(24.dp)) {
+                                    val total = columns.size.coerceAtLeast(1)
+                                val visible = state.layoutInfo.visibleItemsInfo.size.coerceAtLeast(1)
+                                val fraction = (visible.toFloat() / total).coerceIn(0.08f, 1f)
+                                val progress = if (!state.canScrollForward && state.canScrollBackward) 1f else ((state.firstVisibleItemIndex + state.firstVisibleItemScrollOffset / (state.layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: 1).coerceAtLeast(1).toFloat()) / (total - visible).coerceAtLeast(1)).coerceIn(0f, 1f)
+                                    Box(Modifier.fillMaxWidth().height(4.dp).align(Alignment.CenterStart).background(sl8Colors.outline))
+                                    Box(Modifier.align(Alignment.CenterStart).offset(x = maxWidth * (1f - fraction) * progress).width(maxWidth * fraction).height(4.dp).background(themeAccent))
                                 }
                             }
                         }

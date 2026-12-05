@@ -126,7 +126,8 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
-            Sl8Theme {
+            val personalization = com.example.ui.theme.rememberSl8Personalization()
+            Sl8Theme(personalization = personalization) {
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
                 LauncherHomeScreen(
@@ -240,6 +241,7 @@ class MainActivity : ComponentActivity() {
                     onAddAppToFolder = viewModel::addAppToFolder,
                     onRemoveAppFromFolder = viewModel::removeAppFromFolder,
                     onMergeAppsIntoFolder = viewModel::mergeAppsIntoFolder,
+                    onSwapHomeApps = viewModel::swapHomeApps,
                     onMoveAppIntoFolder = viewModel::moveAppIntoFolder,
                     availableWidgets = availableWidgetsState.value,
                     onOpenWidgetPicker = {
@@ -430,7 +432,7 @@ class MainActivity : ComponentActivity() {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        controller.hide(WindowInsetsCompat.Type.statusBars())
+        controller.hide(WindowInsetsCompat.Type.systemBars())
     }
 
     override fun onNewIntent(intent: Intent) {

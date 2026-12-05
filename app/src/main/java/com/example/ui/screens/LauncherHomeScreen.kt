@@ -36,6 +36,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -224,6 +225,7 @@ fun LauncherHomeScreen(
     onCloseFolderAddAppPicker: () -> Unit = {},
     onAddAppToFolder: (String, InstalledApp) -> Unit = { _, _ -> },
     onRemoveAppFromFolder: (String, String) -> Unit = { _, _ -> },
+    onSwapHomeApps: (InstalledApp, InstalledApp) -> Unit = { _, _ -> },
     onMergeAppsIntoFolder: (InstalledApp, InstalledApp) -> Unit = { _, _ -> },
     onMoveAppIntoFolder: (InstalledApp, String) -> Unit = { _, _ -> },
     availableWidgets: List<AvailableWidgetProvider> = emptyList(),
@@ -244,6 +246,8 @@ fun LauncherHomeScreen(
     onDismissChargingAnimation: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
+    val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val activeWallpaperPreset = (uiState as? LauncherUiState.Ready)?.preferences?.wallpaperPreset
         ?: Sl8WallpaperPreset.OBSIDIAN_HORIZON
     val useSystemWallpaper = activeWallpaperPreset == Sl8WallpaperPreset.SYSTEM
@@ -272,7 +276,7 @@ fun LauncherHomeScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(if (useSystemWallpaper) Color.Transparent else ObsidianVoid)
+            .background(if (useSystemWallpaper) Color.Transparent else sl8Colors.background)
     ) {
         // Futuristic Cyber Wallpaper Layer (Custom Photo / Preinstalled Live Animation / Preinstalled Static Art)
         val bitmapToRender = customWallpaperBitmap
@@ -319,10 +323,10 @@ fun LauncherHomeScreen(
                 .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            ObsidianVoid.copy(alpha = if (useSystemWallpaper) 0.22f else 0.78f),
+                            sl8Colors.background.copy(alpha = if (useSystemWallpaper) 0.22f else 0.78f),
                             Color.Transparent,
-                            ObsidianVoid.copy(alpha = if (useSystemWallpaper) 0.12f else 0.56f),
-                            ObsidianVoid.copy(alpha = if (useSystemWallpaper) 0.35f else 0.92f)
+                            sl8Colors.background.copy(alpha = if (useSystemWallpaper) 0.12f else 0.56f),
+                            sl8Colors.background.copy(alpha = if (useSystemWallpaper) 0.35f else 0.92f)
                         )
                     )
                 )
@@ -335,8 +339,8 @@ fun LauncherHomeScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(
-                        color = ElectricCyan,
-                        trackColor = TitaniumSilver.copy(alpha = 0.2f),
+                        color = themeAccent,
+                        trackColor = sl8Colors.onSurfaceVariant.copy(alpha = 0.2f),
                         strokeWidth = 2.dp
                     )
                 }
@@ -359,11 +363,24 @@ fun LauncherHomeScreen(
                 var hoveredTargetAppKey by remember { mutableStateOf<String?>(null) }
                 var hoveredTargetFolderId by remember { mutableStateOf<String?>(null) }
 
+                var depthTouchApp by remember { mutableStateOf<InstalledApp?>(null) }
+                var dragStartedAt by remember { mutableStateOf(0L) }
+                var folderHoverReady by remember { mutableStateOf(false) }
+                LaunchedEffect(hoveredTargetAppKey, draggedApp) {
+                    folderHoverReady = false
+                    if (hoveredTargetAppKey != null && draggedApp != null) {
+                        kotlinx.coroutines.delay(900)
+                        folderHoverReady = true
+                    }
+                }
+                val latestOnSwapHomeApps by rememberUpdatedState(onSwapHomeApps)
                 val latestHomeApps by rememberUpdatedState(uiState.homeApps)
                 val latestOnMergeApps by rememberUpdatedState(onMergeAppsIntoFolder)
                 val latestOnMoveToFolder by rememberUpdatedState(onMoveAppIntoFolder)
                 val latestOnAppLongPress by rememberUpdatedState(onAppLongPress)
                 val latestOnOpenDrawer by rememberUpdatedState(onOpenDrawer)
+                val latestMediaApps by rememberUpdatedState(uiState.allApps)
+                val latestLaunchMedia by rememberUpdatedState(onLaunchImmediate)
                 val latestOnExpandNotifications by rememberUpdatedState(onExpandNotificationShade)
 
                 fun resolveHoverTarget(sourceKey: String, pointerRoot: Offset) {
@@ -379,6 +396,7 @@ fun LauncherHomeScreen(
                         key != sourceKey && rect.inflate(10f).contains(pointerRoot)
                     }?.key
                     hoveredTargetFolderId = null
+                    if (hoveredTargetAppKey != appHit) folderHoverReady = false
                     hoveredTargetAppKey = appHit
                 }
 
@@ -422,6 +440,11 @@ fun LauncherHomeScreen(
                                     if (cumulativeDragX < -44f && abs(cumulativeDragX) > abs(cumulativeDragY)) {
                                         gestureDispatched = true
                                         latestOnOpenDrawer(false)
+                                    } else if (cumulativeDragX > 44f && abs(cumulativeDragX) > abs(cumulativeDragY)) {
+                                        gestureDispatched = true
+                                        val media = latestMediaApps.firstOrNull { it.label.contains("ZHD2", ignoreCase = true) }
+                                        if (media != null) latestLaunchMedia(media)
+                                        else android.widget.Toast.makeText(context, "ZHD2 is not installed", android.widget.Toast.LENGTH_SHORT).show()
                                     } else if (cumulativeDragY > 44f && abs(cumulativeDragY) > abs(cumulativeDragX)) {
                                         gestureDispatched = true
                                         latestOnExpandNotifications()
@@ -452,21 +475,26 @@ fun LauncherHomeScreen(
                             onMediaKey = onMediaKey
                         )
 
+                        val inscription = com.example.ui.theme.LocalSl8Personalization.current?.inscription.orEmpty()
+                        if (inscription.isNotBlank()) {
+                            Text(text = inscription, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        }
                         Spacer(modifier = Modifier.height(10.dp))
 
                         // Drag-and-Drop Folder Status Banner
                         if (draggedApp != null) {
                             val bannerText = when {
                                 hoveredTargetFolderId != null -> stringResource(R.string.drag_hint_add_folder)
-                                hoveredTargetAppKey != null -> stringResource(R.string.drag_hint_create_folder)
+                                hoveredTargetAppKey != null && folderHoverReady -> stringResource(R.string.drag_hint_create_folder)
+                                hoveredTargetAppKey != null -> "Release to swap • Hold to create folder"
                                 else -> stringResource(R.string.drag_hint_release_options)
                             }
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp, vertical = 4.dp)
-                                    .background(CyanSubtle, RectangleShape)
-                                    .border(1.dp, ElectricCyan, RectangleShape)
+                                    .background(themeAccent.copy(alpha = 0.15f), RectangleShape)
+                                    .border(1.dp, themeAccent, RectangleShape)
                                     .padding(horizontal = 10.dp, vertical = 6.dp)
                                     .testTag("drag_folder_hint_banner"),
                                 contentAlignment = Alignment.Center
@@ -474,7 +502,7 @@ fun LauncherHomeScreen(
                                 Text(
                                     text = bannerText,
                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
-                                    color = ElectricCyan
+                                    color = themeAccent
                                 )
                             }
                         }
@@ -501,20 +529,20 @@ fun LauncherHomeScreen(
                                     Icon(
                                         imageVector = Icons.Outlined.Widgets,
                                         contentDescription = null,
-                                        tint = ElectricCyan.copy(alpha = 0.65f),
+                                        tint = themeAccent.copy(alpha = 0.65f),
                                         modifier = Modifier.size(36.dp)
                                     )
                                     Spacer(modifier = Modifier.height(10.dp))
                                     Text(
                                         text = stringResource(R.string.home_empty_title),
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = CyberWhite
+                                        color = sl8Colors.onSurface
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = stringResource(R.string.home_empty_subtitle),
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = TitaniumSilver
+                                        color = sl8Colors.onSurfaceVariant
                                     )
                                 }
                             } else {
@@ -594,6 +622,8 @@ fun LauncherHomeScreen(
                                                         onDragStart = { localOffset ->
                                                             hapticEngine.trigger(Sl8HapticStrength.KEY_ACTION, view)
                                                             val startRoot = itemOriginRoot + localOffset
+                                                            dragStartedAt = android.os.SystemClock.uptimeMillis()
+                                                            depthTouchApp = null
                                                             draggedApp = app
                                                             dragStartRoot = startRoot
                                                             dragPointerRoot = startRoot
@@ -614,6 +644,7 @@ fun LauncherHomeScreen(
                                                             val currentDragged = draggedApp
                                                             val targetFolderId = hoveredTargetFolderId
                                                             val targetAppKey = hoveredTargetAppKey
+                                                            val createFolder = folderHoverReady
                                                             val travel = hypot(
                                                                 (dragPointerRoot.x - dragStartRoot.x).toDouble(),
                                                                 (dragPointerRoot.y - dragStartRoot.y).toDouble()
@@ -633,11 +664,16 @@ fun LauncherHomeScreen(
                                                                             it.uniqueKey == targetAppKey
                                                                         }
                                                                         if (targetApp != null) {
-                                                                            latestOnMergeApps(currentDragged, targetApp)
+                                                                            if (createFolder) latestOnMergeApps(currentDragged, targetApp)
+                                                                            else latestOnSwapHomeApps(currentDragged, targetApp)
                                                                         }
                                                                     }
                                                                     travel < dragDistanceThresholdPx -> {
-                                                                        latestOnAppLongPress(currentDragged, SlotLocation.HOME)
+                                                                        if (android.os.SystemClock.uptimeMillis() - dragStartedAt >= 400L) {
+                                                                            latestOnAppLongPress(currentDragged, SlotLocation.HOME)
+                                                                        } else {
+                                                                            depthTouchApp = currentDragged
+                                                                        }
                                                                     }
                                                                 }
                                                             }
@@ -726,9 +762,9 @@ fun LauncherHomeScreen(
                                     brush = Brush.verticalGradient(
                                         colors = listOf(
                                             Color.Transparent,
-                                            ElectricCyan.copy(alpha = 0.85f),
-                                            CyberWhite.copy(alpha = 0.80f),
-                                            ElectricCyan.copy(alpha = 0.85f),
+                                            themeAccent.copy(alpha = 0.85f),
+                                            sl8Colors.onSurface.copy(alpha = 0.80f),
+                                            themeAccent.copy(alpha = 0.85f),
                                             Color.Transparent
                                         )
                                     ),
@@ -752,20 +788,46 @@ fun LauncherHomeScreen(
                                     )
                                 }
                                 .size(66.dp)
-                                .background(ObsidianElevated.copy(alpha = 0.92f), RectangleShape)
-                                .border(1.5.dp, ElectricCyan, RectangleShape)
+                                .background(sl8Colors.surfaceVariant.copy(alpha = 0.92f), RectangleShape)
+                                .border(1.5.dp, themeAccent, RectangleShape)
                                 .testTag("drag_ghost_tile"),
                             contentAlignment = Alignment.Center
                         ) {
                             SingleColorGlyph(
                                 app = activeDrag,
-                                tint = ElectricCyan,
+                                tint = themeAccent,
                                 iconRenderMode = uiState.preferences.iconRenderMode,
                                 iconOverride = uiState.preferences.iconOverrides[activeDrag.uniqueKey],
                                 modifier = Modifier.size(30.dp)
                             )
                         }
                     }
+                }
+
+                depthTouchApp?.let { app ->
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { depthTouchApp = null },
+                        title = { Text(app.label) },
+                        text = {
+                            Column {
+                                androidx.compose.material3.TextButton(onClick = {
+                                    depthTouchApp = null
+                                    onLaunchImmediate(app)
+                                }) { Text("Open application") }
+                                androidx.compose.material3.TextButton(onClick = {
+                                    depthTouchApp = null
+                                    onOpenAppInfo(app)
+                                }) { Text("Application info") }
+                                androidx.compose.material3.TextButton(onClick = {
+                                    depthTouchApp = null
+                                    onAppLongPress(app, SlotLocation.HOME)
+                                }) { Text("Manage application") }
+                            }
+                        },
+                        confirmButton = {
+                            androidx.compose.material3.TextButton(onClick = { depthTouchApp = null }) { Text("Close") }
+                        }
+                    )
                 }
 
                 // All-Apps Matrix Drawer Overlay with Floating Transparent Glass Cyber Keyboard

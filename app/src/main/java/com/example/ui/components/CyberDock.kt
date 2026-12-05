@@ -52,6 +52,8 @@ fun CyberDock(
     onOpenDrawer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
+    val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
@@ -102,8 +104,8 @@ fun CyberDock(
                 .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            ObsidianElevated.copy(alpha = 0.86f),
-                            ObsidianGlass
+                            sl8Colors.surfaceVariant.copy(alpha = 0.86f),
+                            sl8Colors.surface.copy(alpha = 0.77f)
                         )
                     )
                 )
@@ -111,9 +113,9 @@ fun CyberDock(
                     width = 0.9.dp,
                     brush = Brush.horizontalGradient(
                         colors = listOf(
-                            HairlineSilver,
-                            ElectricCyan.copy(alpha = 0.65f),
-                            HairlineSilver
+                            sl8Colors.outlineVariant,
+                            themeAccent.copy(alpha = 0.65f),
+                            sl8Colors.outlineVariant
                         )
                     ),
                     shape = RectangleShape
@@ -155,15 +157,15 @@ fun CyberDock(
                         modifier = Modifier
                             .size(tileSize)
                             .clip(RectangleShape)
-                            .background(CyanSubtle)
+                            .background(themeAccent.copy(alpha = 0.15f))
                             .border(
                                 width = 1.dp,
-                                color = ElectricCyan.copy(alpha = 0.75f),
+                                color = themeAccent.copy(alpha = 0.75f),
                                 shape = RectangleShape
                             )
                             .clickable(
                                 interactionSource = interactionSource,
-                                indication = ripple(bounded = true, color = ElectricCyan),
+                                indication = ripple(bounded = true, color = themeAccent),
                                 role = Role.Button,
                                 onClick = onOpenDrawer
                             ),
@@ -172,7 +174,7 @@ fun CyberDock(
                         Icon(
                             imageVector = Icons.Outlined.Apps,
                             contentDescription = stringResource(R.string.cd_drawer_button),
-                            tint = ElectricCyan,
+                            tint = themeAccent,
                             modifier = Modifier.size(glyphSize)
                         )
                     }

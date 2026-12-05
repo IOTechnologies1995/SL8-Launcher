@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -118,14 +119,16 @@ fun HomeSettingsSheet(
     onResetLayout: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
+    val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = RectangleShape,
-        containerColor = ObsidianSurface,
-        contentColor = CyberWhite,
+        containerColor = sl8Colors.surface,
+        contentColor = sl8Colors.onSurface,
         dragHandle = null
     ) {
         Column(
@@ -147,13 +150,13 @@ fun HomeSettingsSheet(
                     Text(
                         text = stringResource(R.string.home_settings_title),
                         style = MaterialTheme.typography.headlineSmall,
-                        color = ElectricCyan
+                        color = themeAccent
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = stringResource(R.string.home_settings_subtitle),
                         style = MaterialTheme.typography.labelSmall,
-                        color = TitaniumSilver
+                        color = sl8Colors.onSurfaceVariant
                     )
                 }
 
@@ -166,17 +169,38 @@ fun HomeSettingsSheet(
                     Box(
                         modifier = Modifier
                             .size(36.dp)
-                            .background(ObsidianElevated, RectangleShape)
-                            .border(0.85.dp, HairlineSilver, RectangleShape),
+                            .background(sl8Colors.surfaceVariant, RectangleShape)
+                            .border(0.85.dp, sl8Colors.outlineVariant, RectangleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
                             contentDescription = stringResource(R.string.cd_close_settings),
-                            tint = CyberWhite,
+                            tint = sl8Colors.onSurface,
                             modifier = Modifier.size(18.dp)
                         )
                     }
+                }
+            }
+
+            com.example.ui.theme.LocalSl8Personalization.current?.let { personalization ->
+                Sl8CollapsibleSettingsSection(title = "PERSONALIZATION", icon = Icons.Outlined.Tune) {
+                    com.example.ui.theme.Sl8ThemePack.entries.forEach { pack ->
+                        Sl8OptionPill(label = pack.label, selected = personalization.pack == pack, onClick = { personalization.select(pack) }, modifier = Modifier.fillMaxWidth())
+                    }
+                    var hex by remember(personalization.pack, personalization.accent) { mutableStateOf(String.format(java.util.Locale.ROOT, "%06X", personalization.accent.toArgb() and 0xFFFFFF)) }
+                    OutlinedTextField(value = hex, onValueChange = { hex = it.take(7) }, label = { Text("Accent color (RRGGBB)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    androidx.compose.material3.TextButton(onClick = {
+                        hex.removePrefix("#").takeIf { it.length == 6 }?.toLongOrNull(16)?.let { personalization.applyCustomAccent(androidx.compose.ui.graphics.Color(0xFF000000L or it)) }
+                    }) { Text("Apply color") }
+                    androidx.compose.material3.TextButton(onClick = { personalization.resetAccent() }) { Text("Reset theme color") }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Glass app icons", modifier = Modifier.weight(1f))
+                        androidx.compose.material3.Switch(checked = personalization.glassIcons, onCheckedChange = { personalization.setGlassIconsEnabled(it) })
+                    }
+                    var message by remember { mutableStateOf(personalization.inscription) }
+                    OutlinedTextField(value = message, onValueChange = { message = it.take(60) }, label = { Text("Home screen message") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    androidx.compose.material3.TextButton(onClick = { personalization.saveInscription(message) }) { Text("Save message") }
                 }
             }
 
@@ -226,6 +250,11 @@ fun HomeSettingsSheet(
                     )
                 }
 
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(ClockFontStyle.SYSTEM_SANS to "SANS", ClockFontStyle.CLASSIC_SERIF to "SERIF", ClockFontStyle.SYSTEM_MONO to "SYSTEM MONO").forEach { (font, label) ->
+                        Sl8OptionPill(label = label, selected = preferences.clockFontStyle == font, onClick = { onClockFontStyleChange(font) }, modifier = Modifier.weight(1f))
+                    }
+                }
                 SettingSubGroupLabel(stringResource(R.string.settings_clock_tone))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -296,7 +325,7 @@ fun HomeSettingsSheet(
                     )
                 }
 
-                HorizontalDivider(color = HairlineSilver.copy(alpha = 0.55f), thickness = 0.75.dp)
+                HorizontalDivider(color = sl8Colors.outlineVariant.copy(alpha = 0.55f), thickness = 0.75.dp)
 
                 SheetSwitchRow(
                     label = stringResource(R.string.settings_clock_show_date),
@@ -311,7 +340,7 @@ fun HomeSettingsSheet(
                     testTag = "toggle_clock_seconds_row"
                 )
 
-                HorizontalDivider(color = HairlineSilver.copy(alpha = 0.55f), thickness = 0.75.dp)
+                HorizontalDivider(color = sl8Colors.outlineVariant.copy(alpha = 0.55f), thickness = 0.75.dp)
 
                 SheetSwitchRow(
                     icon = Icons.Outlined.WbSunny,
@@ -351,7 +380,7 @@ fun HomeSettingsSheet(
                     SheetActionRow(
                         icon = Icons.Outlined.MyLocation,
                         label = stringResource(R.string.settings_weather_sync_gps),
-                        accent = ElectricCyan,
+                        accent = themeAccent,
                         onClick = onSyncWeatherGps,
                         testTag = "weather_sync_gps_button"
                     )
@@ -368,16 +397,16 @@ fun HomeSettingsSheet(
                                 Text(
                                     text = stringResource(R.string.settings_weather_city_hint),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = TitaniumSilver.copy(alpha = 0.65f)
+                                    color = sl8Colors.onSurfaceVariant.copy(alpha = 0.65f)
                                 )
                             },
                             singleLine = true,
                             shape = RectangleShape,
-                            textStyle = MaterialTheme.typography.bodySmall.copy(color = CyberWhite),
+                            textStyle = MaterialTheme.typography.bodySmall.copy(color = sl8Colors.onSurface),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = ElectricCyan,
-                                unfocusedBorderColor = HairlineSilver,
-                                cursorColor = ElectricCyan
+                                focusedBorderColor = themeAccent,
+                                unfocusedBorderColor = sl8Colors.outlineVariant,
+                                cursorColor = themeAccent
                             ),
                             modifier = Modifier
                                 .weight(1f)
@@ -394,7 +423,7 @@ fun HomeSettingsSheet(
                     }
                 }
 
-                HorizontalDivider(color = HairlineSilver.copy(alpha = 0.55f), thickness = 0.75.dp)
+                HorizontalDivider(color = sl8Colors.outlineVariant.copy(alpha = 0.55f), thickness = 0.75.dp)
 
                 SheetSwitchRow(
                     icon = Icons.Outlined.BatteryChargingFull,
@@ -455,7 +484,7 @@ fun HomeSettingsSheet(
                     icon = Icons.Outlined.Wallpaper,
                     label = "System / Live Wallpaper",
                     badgeText = if (preferences.wallpaperPreset == Sl8WallpaperPreset.SYSTEM) "ACTIVE" else null,
-                    accent = if (preferences.wallpaperPreset == Sl8WallpaperPreset.SYSTEM) ElectricCyan else CyberWhite,
+                    accent = if (preferences.wallpaperPreset == Sl8WallpaperPreset.SYSTEM) themeAccent else sl8Colors.onSurface,
                     onClick = { onWallpaperPresetChange(Sl8WallpaperPreset.SYSTEM) },
                     testTag = "wallpaper_system_button"
                 )
@@ -463,7 +492,7 @@ fun HomeSettingsSheet(
                     icon = Icons.Outlined.AddPhotoAlternate,
                     label = "Browse SKN wallpapers",
                     badgeText = null,
-                    accent = CyberWhite,
+                    accent = sl8Colors.onSurface,
                     onClick = {
                         val intent = context.packageManager.getLaunchIntentForPackage("com.aistudio.skn.cyb8x")
                         if (intent != null) {
@@ -520,7 +549,7 @@ fun HomeSettingsSheet(
                     )
                 }
 
-                HorizontalDivider(color = HairlineSilver.copy(alpha = 0.55f), thickness = 0.75.dp)
+                HorizontalDivider(color = sl8Colors.outlineVariant.copy(alpha = 0.55f), thickness = 0.75.dp)
 
                 SettingSubGroupLabel(stringResource(R.string.settings_wallpaper_title))
                 Row(
@@ -569,7 +598,7 @@ fun HomeSettingsSheet(
                     icon = Icons.Outlined.AddPhotoAlternate,
                     label = stringResource(R.string.settings_wallpaper_pick_custom),
                     badgeText = if (preferences.wallpaperPreset == Sl8WallpaperPreset.CUSTOM) "ACTIVE" else null,
-                    accent = if (preferences.wallpaperPreset == Sl8WallpaperPreset.CUSTOM) ElectricCyan else CyberWhite,
+                    accent = if (preferences.wallpaperPreset == Sl8WallpaperPreset.CUSTOM) themeAccent else sl8Colors.onSurface,
                     onClick = onPickCustomWallpaper,
                     testTag = "wallpaper_pick_custom_button"
                 )
@@ -630,11 +659,11 @@ fun HomeSettingsSheet(
                     Text(
                         text = preferences.chargingAnimationStyle.description,
                         style = MaterialTheme.typography.labelSmall,
-                        color = TitaniumSilver,
+                        color = sl8Colors.onSurfaceVariant,
                         modifier = Modifier.padding(top = 2.dp)
                     )
 
-                    HorizontalDivider(color = HairlineSilver.copy(alpha = 0.55f), thickness = 0.75.dp)
+                    HorizontalDivider(color = sl8Colors.outlineVariant.copy(alpha = 0.55f), thickness = 0.75.dp)
 
                     SettingSubGroupLabel(stringResource(R.string.settings_charging_anim_duration))
                     Row(
@@ -700,7 +729,7 @@ fun HomeSettingsSheet(
                         icon = Icons.Outlined.PlayArrow,
                         label = stringResource(R.string.settings_charging_anim_preview),
                         badgeText = "LIVE",
-                        accent = ElectricCyan,
+                        accent = themeAccent,
                         onClick = onPreviewChargingAnimation,
                         testTag = "charging_anim_preview_button"
                     )
@@ -810,7 +839,7 @@ fun HomeSettingsSheet(
                     icon = Icons.Outlined.CreateNewFolder,
                     label = stringResource(R.string.settings_create_folder),
                     badgeText = preferences.homeFolders.size.takeIf { it > 0 }?.toString(),
-                    accent = ElectricCyan,
+                    accent = themeAccent,
                     onClick = onCreateFolder,
                     testTag = "create_folder_row"
                 )
@@ -818,7 +847,7 @@ fun HomeSettingsSheet(
                     icon = Icons.Outlined.Widgets,
                     label = stringResource(R.string.settings_add_widget),
                     badgeText = preferences.homeWidgets.size.takeIf { it > 0 }?.toString(),
-                    accent = ElectricCyan,
+                    accent = themeAccent,
                     onClick = onOpenWidgetPicker,
                     testTag = "add_widget_row"
                 )
@@ -826,16 +855,16 @@ fun HomeSettingsSheet(
                     icon = Icons.Outlined.Tune,
                     label = stringResource(R.string.settings_manage_mappings),
                     badgeText = preferences.iconOverrides.size.takeIf { it > 0 }?.toString(),
-                    accent = CyberWhite,
+                    accent = sl8Colors.onSurface,
                     onClick = onOpenMappings,
                     testTag = "open_mappings_row"
                 )
-                HorizontalDivider(color = HairlineSilver.copy(alpha = 0.55f), thickness = 0.75.dp)
+                HorizontalDivider(color = sl8Colors.outlineVariant.copy(alpha = 0.55f), thickness = 0.75.dp)
                 SheetActionRow(
                     icon = Icons.Outlined.Keyboard,
                     label = stringResource(R.string.settings_open_keyboard_settings),
                     badgeText = "SEPARATE",
-                    accent = ElectricCyan,
+                    accent = themeAccent,
                     onClick = onOpenKeyboardSettings,
                     testTag = "open_keyboard_settings_row"
                 )
@@ -843,14 +872,14 @@ fun HomeSettingsSheet(
                     icon = Icons.Outlined.Home,
                     label = stringResource(R.string.settings_set_default),
                     badgeText = if (isDefaultLauncher) "ACTIVE" else null,
-                    accent = if (isDefaultLauncher) ElectricCyan else CyberWhite,
+                    accent = if (isDefaultLauncher) themeAccent else sl8Colors.onSurface,
                     onClick = onSetDefaultLauncher,
                     testTag = "set_default_launcher_row"
                 )
                 SheetActionRow(
                     icon = Icons.Outlined.RestartAlt,
                     label = stringResource(R.string.settings_reset_layout),
-                    accent = TitaniumSilver,
+                    accent = sl8Colors.onSurfaceVariant,
                     onClick = onResetLayout,
                     testTag = "reset_layout_row"
                 )
@@ -861,6 +890,8 @@ fun HomeSettingsSheet(
 
 @Composable
 private fun ClockLivePreviewBox(preferences: LauncherPreferences) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
+    val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val now = remember { Date() }
     val timePattern = if (preferences.clockUse24Hour) "HH:mm" else "hh:mm"
     val formatted = remember(preferences.clockUse24Hour) {
@@ -874,9 +905,9 @@ private fun ClockLivePreviewBox(preferences: LauncherPreferences) {
         SimpleDateFormat("EEE • MMM dd", Locale.getDefault()).format(now).uppercase(Locale.getDefault())
     }
     val (digitColor, colonColor) = when (preferences.clockToneMode) {
-        ClockToneMode.SILVER -> BrushedSilver to ElectricCyan
-        ClockToneMode.CYAN -> ElectricCyan to CyberWhite
-        ClockToneMode.PURE -> CyberWhite to TitaniumSilver
+        ClockToneMode.SILVER -> sl8Colors.secondary to themeAccent
+        ClockToneMode.CYAN -> themeAccent to sl8Colors.onSurface
+        ClockToneMode.PURE -> sl8Colors.onSurface to sl8Colors.onSurfaceVariant
     }
     val previewSize = when (preferences.clockScaleMode) {
         ClockScaleMode.COMPACT -> 28.sp
@@ -887,8 +918,8 @@ private fun ClockLivePreviewBox(preferences: LauncherPreferences) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(ObsidianVoid.copy(alpha = 0.88f), RectangleShape)
-            .border(0.85.dp, ElectricCyan.copy(alpha = 0.50f), RectangleShape)
+            .background(sl8Colors.background.copy(alpha = 0.88f), RectangleShape)
+            .border(0.85.dp, themeAccent.copy(alpha = 0.50f), RectangleShape)
             .padding(horizontal = 14.dp, vertical = 12.dp)
             .testTag("clock_preview_box"),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -924,7 +955,7 @@ private fun ClockLivePreviewBox(preferences: LauncherPreferences) {
                 Text(
                     text = dateText,
                     style = MaterialTheme.typography.labelSmall,
-                    color = TitaniumSilver,
+                    color = sl8Colors.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 4.dp)
                 )
             }
@@ -934,7 +965,7 @@ private fun ClockLivePreviewBox(preferences: LauncherPreferences) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(2.dp)
-                    .background(GunmetalSilver.copy(alpha = 0.5f))
+                    .background(sl8Colors.outline.copy(alpha = 0.5f))
             ) {
                 Box(
                     modifier = Modifier
@@ -954,17 +985,19 @@ private fun Sl8CollapsibleSettingsSection(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     content: @Composable () -> Unit
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
+    val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     var expanded by rememberSaveable { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
-            modifier = Modifier.fillMaxWidth().background(ObsidianElevated)
+            modifier = Modifier.fillMaxWidth().background(sl8Colors.surfaceVariant)
                 .clickable { expanded = !expanded }.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Icon(icon, contentDescription = null, tint = ElectricCyan)
-            Text(title, modifier = Modifier.weight(1f), color = CyberWhite)
-            Text(if (expanded) "−" else "+", color = ElectricCyan)
+            Icon(icon, contentDescription = null, tint = themeAccent)
+            Text(title, modifier = Modifier.weight(1f), color = sl8Colors.onSurface)
+            Text(if (expanded) "−" else "+", color = themeAccent)
         }
         if (expanded) {
             Column(modifier = Modifier.fillMaxWidth().padding(8.dp),
