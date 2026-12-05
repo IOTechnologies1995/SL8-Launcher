@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -177,6 +178,23 @@ fun HomeSettingsSheet(
                             modifier = Modifier.size(18.dp)
                         )
                     }
+                }
+            }
+
+            com.example.ui.theme.LocalSl8Personalization.current?.let { personalization ->
+                Sl8CollapsibleSettingsSection(title = "PERSONALIZATION", icon = Icons.Outlined.Tune) {
+                    com.example.ui.theme.Sl8ThemePack.entries.forEach { pack ->
+                        Sl8OptionPill(label = pack.label, selected = personalization.pack == pack, onClick = { personalization.select(pack) }, modifier = Modifier.fillMaxWidth())
+                    }
+                    var hex by remember(personalization.pack, personalization.accent) { mutableStateOf(String.format(java.util.Locale.ROOT, "%06X", personalization.accent.toArgb() and 0xFFFFFF)) }
+                    OutlinedTextField(value = hex, onValueChange = { hex = it.take(7) }, label = { Text("Accent color (RRGGBB)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    androidx.compose.material3.TextButton(onClick = {
+                        hex.removePrefix("#").takeIf { it.length == 6 }?.toLongOrNull(16)?.let { personalization.setAccent(androidx.compose.ui.graphics.Color(0xFF000000L or it)) }
+                    }) { Text("Apply color") }
+                    androidx.compose.material3.TextButton(onClick = { personalization.resetAccent() }) { Text("Reset theme color") }
+                    var message by remember { mutableStateOf(personalization.inscription) }
+                    OutlinedTextField(value = message, onValueChange = { message = it.take(60) }, label = { Text("Home screen message") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    androidx.compose.material3.TextButton(onClick = { personalization.saveInscription(message) }) { Text("Save message") }
                 }
             }
 
