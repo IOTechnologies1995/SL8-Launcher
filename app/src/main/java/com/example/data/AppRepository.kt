@@ -26,6 +26,8 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.max
@@ -37,20 +39,20 @@ class AppRepository(private val context: Context) {
         context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? LauncherApps
     private val selfPackageName: String = context.packageName
 
-    fun observeInstalledApps(): Flow<List<InstalledApp>> = callbackFlow {
-        trySend(loadInstalledApps())
+    fun observeInstalledApps(): Flow<List<InstalledApp>> = callbackFlow<Unit> {
+        trySend(Unit)
 
         val launcherCallback = object : LauncherApps.Callback() {
             override fun onPackageRemoved(packageName: String?, user: UserHandle?) {
-                trySend(loadInstalledApps())
+                trySend(Unit)
             }
 
             override fun onPackageAdded(packageName: String?, user: UserHandle?) {
-                trySend(loadInstalledApps())
+                trySend(Unit)
             }
 
             override fun onPackageChanged(packageName: String?, user: UserHandle?) {
-                trySend(loadInstalledApps())
+                trySend(Unit)
             }
 
             override fun onPackagesAvailable(
@@ -58,7 +60,7 @@ class AppRepository(private val context: Context) {
                 user: UserHandle?,
                 replacing: Boolean
             ) {
-                trySend(loadInstalledApps())
+                trySend(Unit)
             }
 
             override fun onPackagesUnavailable(
@@ -66,7 +68,7 @@ class AppRepository(private val context: Context) {
                 user: UserHandle?,
                 replacing: Boolean
             ) {
-                trySend(loadInstalledApps())
+                trySend(Unit)
             }
         }
 
@@ -77,7 +79,7 @@ class AppRepository(private val context: Context) {
 
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) {
-                trySend(loadInstalledApps())
+                trySend(Unit)
             }
         }
 
@@ -102,7 +104,7 @@ class AppRepository(private val context: Context) {
             }
             runCatching { context.unregisterReceiver(receiver) }
         }
-    }.flowOn(Dispatchers.IO)
+    }.conflate().map { loadInstalledApps() }.flowOn(Dispatchers.IO)
 
     suspend fun getInstalledApps(): List<InstalledApp> = withContext(Dispatchers.IO) {
         loadInstalledApps()
