@@ -452,6 +452,10 @@ fun LauncherHomeScreen(
                             onMediaKey = onMediaKey
                         )
 
+                        val inscription = com.example.ui.theme.LocalSl8Personalization.current?.inscription.orEmpty()
+                        if (inscription.isNotBlank()) {
+                            Text(text = inscription, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        }
                         Spacer(modifier = Modifier.height(10.dp))
 
                         // Drag-and-Drop Folder Status Banner
