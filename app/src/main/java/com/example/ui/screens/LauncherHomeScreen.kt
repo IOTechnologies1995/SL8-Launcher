@@ -244,6 +244,7 @@ fun LauncherHomeScreen(
     onDismissChargingAnimation: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
     val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val activeWallpaperPreset = (uiState as? LauncherUiState.Ready)?.preferences?.wallpaperPreset
         ?: Sl8WallpaperPreset.OBSIDIAN_HORIZON
@@ -273,7 +274,7 @@ fun LauncherHomeScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(if (useSystemWallpaper) Color.Transparent else ObsidianVoid)
+            .background(if (useSystemWallpaper) Color.Transparent else sl8Colors.background)
     ) {
         // Futuristic Cyber Wallpaper Layer (Custom Photo / Preinstalled Live Animation / Preinstalled Static Art)
         val bitmapToRender = customWallpaperBitmap
@@ -320,10 +321,10 @@ fun LauncherHomeScreen(
                 .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            ObsidianVoid.copy(alpha = if (useSystemWallpaper) 0.22f else 0.78f),
+                            sl8Colors.background.copy(alpha = if (useSystemWallpaper) 0.22f else 0.78f),
                             Color.Transparent,
-                            ObsidianVoid.copy(alpha = if (useSystemWallpaper) 0.12f else 0.56f),
-                            ObsidianVoid.copy(alpha = if (useSystemWallpaper) 0.35f else 0.92f)
+                            sl8Colors.background.copy(alpha = if (useSystemWallpaper) 0.12f else 0.56f),
+                            sl8Colors.background.copy(alpha = if (useSystemWallpaper) 0.35f else 0.92f)
                         )
                     )
                 )
@@ -337,7 +338,7 @@ fun LauncherHomeScreen(
                 ) {
                     CircularProgressIndicator(
                         color = themeAccent,
-                        trackColor = TitaniumSilver.copy(alpha = 0.2f),
+                        trackColor = sl8Colors.onSurfaceVariant.copy(alpha = 0.2f),
                         strokeWidth = 2.dp
                     )
                 }
@@ -513,13 +514,13 @@ fun LauncherHomeScreen(
                                     Text(
                                         text = stringResource(R.string.home_empty_title),
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = CyberWhite
+                                        color = sl8Colors.onSurface
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = stringResource(R.string.home_empty_subtitle),
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = TitaniumSilver
+                                        color = sl8Colors.onSurfaceVariant
                                     )
                                 }
                             } else {
@@ -732,7 +733,7 @@ fun LauncherHomeScreen(
                                         colors = listOf(
                                             Color.Transparent,
                                             themeAccent.copy(alpha = 0.85f),
-                                            CyberWhite.copy(alpha = 0.80f),
+                                            sl8Colors.onSurface.copy(alpha = 0.80f),
                                             themeAccent.copy(alpha = 0.85f),
                                             Color.Transparent
                                         )
@@ -757,7 +758,7 @@ fun LauncherHomeScreen(
                                     )
                                 }
                                 .size(66.dp)
-                                .background(ObsidianElevated.copy(alpha = 0.92f), RectangleShape)
+                                .background(sl8Colors.surfaceVariant.copy(alpha = 0.92f), RectangleShape)
                                 .border(1.5.dp, themeAccent, RectangleShape)
                                 .testTag("drag_ghost_tile"),
                             contentAlignment = Alignment.Center
