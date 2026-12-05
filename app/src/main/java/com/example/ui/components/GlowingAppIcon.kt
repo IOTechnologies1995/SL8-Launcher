@@ -96,6 +96,7 @@ fun GlowingAppIcon(
     enableCombinedClick: Boolean = true,
     testTag: String = "app_icon_${app.packageName}"
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
     val glass = com.example.ui.theme.LocalSl8Personalization.current?.glassIcons == true
     val accent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val bright = if (accent == ElectricCyan) CyanBright else androidx.compose.ui.graphics.lerp(accent, Color.White, 0.35f)
@@ -115,7 +116,7 @@ fun GlowingAppIcon(
     )
 
     val restingGlyphColor = when (iconTone) {
-        IconToneMode.SILVER -> CyberWhite
+        IconToneMode.SILVER -> sl8Colors.onSurface
         IconToneMode.CYAN -> accent
     }
 
@@ -129,7 +130,7 @@ fun GlowingAppIcon(
         targetValue = when {
             isDropTarget -> bright
             isGlowing -> accent
-            else -> if (glass) Color.White.copy(alpha = 0.38f) else HairlineSilver
+            else -> if (glass) Color.White.copy(alpha = 0.38f) else sl8Colors.outlineVariant
         },
         animationSpec = tween(durationMillis = 120),
         label = "sl8_border_color"
@@ -139,7 +140,7 @@ fun GlowingAppIcon(
         targetValue = when {
             isDropTarget -> accent.copy(alpha = 0.24f)
             isGlowing -> accent.copy(alpha = 0.16f)
-            else -> if (glass) Color.White.copy(alpha = 0.06f) else ObsidianSurface.copy(alpha = 0.80f)
+            else -> if (glass) Color.White.copy(alpha = 0.06f) else sl8Colors.surface.copy(alpha = 0.80f)
         },
         animationSpec = tween(durationMillis = 120),
         label = "sl8_container_color"
@@ -221,7 +222,7 @@ fun GlowingAppIcon(
                 .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            if (glass) Color.White.copy(alpha = if (activeHighlight) 0.22f else 0.14f) else ObsidianElevated.copy(alpha = if (activeHighlight) 0.94f else 0.78f),
+                            if (glass) Color.White.copy(alpha = if (activeHighlight) 0.22f else 0.14f) else sl8Colors.surfaceVariant.copy(alpha = if (activeHighlight) 0.94f else 0.78f),
                             containerColor
                         )
                     )
