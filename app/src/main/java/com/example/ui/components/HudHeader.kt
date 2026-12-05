@@ -1045,8 +1045,11 @@ private fun Sl8ControlPanel() {
     var volume by remember { mutableStateOf(audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat()) }
     Column(Modifier.fillMaxWidth().background(sl8Colors.background.copy(alpha = 0.55f)).border(0.8.dp, themeAccent.copy(alpha = 0.65f), RectangleShape).padding(12.dp)) {
         Text("SL8 // CONTROL CENTER", color = themeAccent)
-        Text("MEDIA VOLUME", color = sl8Colors.onSurface)
-        Slider(value = volume, onValueChange = { volume = it; audio.setStreamVolume(AudioManager.STREAM_MUSIC, it.roundToInt(), 0) }, valueRange = 0f..max.toFloat())
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("MEDIA VOLUME", color = sl8Colors.onSurface)
+            Text("${(volume / max * 100).roundToInt()}%", color = themeAccent)
+        }
+        Slider(value = volume, onValueChange = { volume = it; audio.setStreamVolume(AudioManager.STREAM_MUSIC, it.roundToInt(), 0) }, valueRange = 0f..max.toFloat(), steps = (max - 1).coerceAtLeast(0))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             listOf("WI-FI" to Settings.ACTION_WIFI_SETTINGS, "BLUETOOTH" to Settings.ACTION_BLUETOOTH_SETTINGS, "SYSTEM" to Settings.ACTION_SETTINGS).forEach { (label, action) ->
                 Text(label, color = themeAccent, modifier = Modifier.clickable { runCatching { context.startActivity(Intent(action)) } }.padding(vertical = 12.dp))
