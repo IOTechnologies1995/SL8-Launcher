@@ -190,7 +190,7 @@ fun HomeSettingsSheet(
                     var hex by remember(personalization.pack, personalization.accent) { mutableStateOf(String.format(java.util.Locale.ROOT, "%06X", personalization.accent.toArgb() and 0xFFFFFF)) }
                     OutlinedTextField(value = hex, onValueChange = { hex = it.take(7) }, label = { Text("Accent color (RRGGBB)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     androidx.compose.material3.TextButton(onClick = {
-                        hex.removePrefix("#").takeIf { it.length == 6 }?.toLongOrNull(16)?.let { personalization.setAccent(androidx.compose.ui.graphics.Color(0xFF000000L or it)) }
+                        hex.removePrefix("#").takeIf { it.length == 6 }?.toLongOrNull(16)?.let { personalization.applyCustomAccent(androidx.compose.ui.graphics.Color(0xFF000000L or it)) }
                     }) { Text("Apply color") }
                     androidx.compose.material3.TextButton(onClick = { personalization.resetAccent() }) { Text("Reset theme color") }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
