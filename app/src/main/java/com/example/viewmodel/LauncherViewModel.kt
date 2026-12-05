@@ -1059,7 +1059,7 @@ class LauncherViewModel(
         val repo = weatherRepository ?: return
         viewModelScope.launch {
             val prefs = prefsRepository.preferencesFlow.first()
-            if (!prefs.weatherEnabled) return@launch
+            if (!prefs.weatherEnabled || interactionState.value.isWeatherLoading) return@launch
             val stale = System.currentTimeMillis() - prefs.weatherLastUpdatedMs > 20 * 60_000L
             if (!force && !stale && prefs.weatherTempC != null) return@launch
 
