@@ -377,6 +377,8 @@ fun LauncherHomeScreen(
                 val latestOnMoveToFolder by rememberUpdatedState(onMoveAppIntoFolder)
                 val latestOnAppLongPress by rememberUpdatedState(onAppLongPress)
                 val latestOnOpenDrawer by rememberUpdatedState(onOpenDrawer)
+                val latestMediaApps by rememberUpdatedState(uiState.allApps)
+                val latestLaunchMedia by rememberUpdatedState(onLaunchImmediate)
                 val latestOnExpandNotifications by rememberUpdatedState(onExpandNotificationShade)
 
                 fun resolveHoverTarget(sourceKey: String, pointerRoot: Offset) {
@@ -436,6 +438,11 @@ fun LauncherHomeScreen(
                                     if (cumulativeDragX < -44f && abs(cumulativeDragX) > abs(cumulativeDragY)) {
                                         gestureDispatched = true
                                         latestOnOpenDrawer(false)
+                                    } else if (cumulativeDragX > 44f && abs(cumulativeDragX) > abs(cumulativeDragY)) {
+                                        gestureDispatched = true
+                                        val media = latestMediaApps.firstOrNull { it.label.contains("ZHD2", ignoreCase = true) }
+                                        if (media != null) latestLaunchMedia(media)
+                                        else android.widget.Toast.makeText(context, "ZHD2 is not installed", android.widget.Toast.LENGTH_SHORT).show()
                                     } else if (cumulativeDragY > 44f && abs(cumulativeDragY) > abs(cumulativeDragX)) {
                                         gestureDispatched = true
                                         latestOnExpandNotifications()
