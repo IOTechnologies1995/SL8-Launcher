@@ -459,11 +459,11 @@ fun AppMatrixDrawer(
                                         }
                                     }
                                 }
-                                val total = columns.size.coerceAtLeast(1)
+                                BoxWithConstraints(Modifier.fillMaxWidth().height(24.dp)) {
+                                    val total = columns.size.coerceAtLeast(1)
                                 val visible = state.layoutInfo.visibleItemsInfo.size.coerceAtLeast(1)
                                 val fraction = (visible.toFloat() / total).coerceIn(0.08f, 1f)
                                 val progress = if (!state.canScrollForward && state.canScrollBackward) 1f else ((state.firstVisibleItemIndex + state.firstVisibleItemScrollOffset / (state.layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: 1).coerceAtLeast(1).toFloat()) / (total - visible).coerceAtLeast(1)).coerceIn(0f, 1f)
-                                BoxWithConstraints(Modifier.fillMaxWidth().height(24.dp)) {
                                     Box(Modifier.fillMaxWidth().height(4.dp).align(Alignment.CenterStart).background(sl8Colors.outline))
                                     Box(Modifier.align(Alignment.CenterStart).offset(x = maxWidth * (1f - fraction) * progress).width(maxWidth * fraction).height(4.dp).background(themeAccent))
                                 }
