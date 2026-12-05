@@ -18,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -421,75 +422,24 @@ fun AppMatrixDrawer(
                             }
                         }
                     } else {
-                        // Horizontal Right-to-Left Paged App Matrix (no vertical scroll)
                         BoxWithConstraints(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .testTag("drawer_app_grid")
+                            modifier = Modifier.weight(1f).fillMaxWidth().testTag("drawer_app_grid")
                         ) {
-                            val safeCols = gridColumns.coerceIn(3, (maxWidth.value / 100f).toInt().coerceIn(3, 6))
-                            val indicatorFooterDp = 36f
-                            val usableHeightDp = (maxHeight.value - indicatorFooterDp).coerceAtLeast(160f)
-                            val rowSlotHeightDp = if (isLandscape) 120f else 126f
-                            val rowsPerPage = (usableHeightDp / rowSlotHeightDp).toInt().coerceIn(
-                                1,
-                                6
-                            )
-                            val itemsPerPage = (safeCols * rowsPerPage).coerceAtLeast(safeCols)
-                            val pages = remember(apps, itemsPerPage) {
-                                apps.chunked(itemsPerPage)
-                            }
-                            val pageCount = pages.size.coerceAtLeast(1)
-                            val pagerState = rememberPagerState(
-                                initialPage = 0,
-                                pageCount = { pageCount }
-                            )
-
-                            LaunchedEffect(searchQuery) {
-                                if (pagerState.currentPage != 0) {
-                                    pagerState.scrollToPage(0)
-                                }
-                            }
-                            LaunchedEffect(pageCount) {
-                                if (pagerState.currentPage >= pageCount) {
-                                    pagerState.scrollToPage((pageCount - 1).coerceAtLeast(0))
-                                }
-                            }
-
-                            Column(modifier = Modifier.fillMaxSize()) {
-                                HorizontalPager(
-                                    state = pagerState,
-                                    beyondViewportPageCount = 1,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxWidth()
-                                        .testTag("drawer_app_pager")
-                                ) { pageIndex ->
-                                    val pageApps = pages.getOrNull(pageIndex).orEmpty()
-                                    val appRows = remember(pageApps, safeCols) {
-                                        pageApps.chunked(safeCols)
-                                    }
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(top = 4.dp, bottom = 6.dp)
-                                            .testTag("drawer_page_$pageIndex"),
-                                        verticalArrangement = Arrangement.spacedBy(if (isLandscape) 8.dp else 12.dp)
-                                    ) {
-                                        appRows.forEach { rowApps ->
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                verticalAlignment = Alignment.Top
-                                            ) {
-                                                rowApps.forEach { app ->
-                                                    val slotKey = "drawer:${app.uniqueKey}"
-                                                    Box(
-                                                        modifier = Modifier.weight(1f),
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            val rows = ((maxHeight.value - 34f) / 110f).toInt().coerceIn(1, 6)
+                            val columns = remember(apps, rows) { apps.chunked(rows) }
+                            val state = androidx.compose.foundation.lazy.rememberLazyListState()
+                            LaunchedEffect(searchQuery) { if (columns.isNotEmpty()) state.scrollToItem(0) }
+                            Column(Modifier.fillMaxSize()) {
+                                androidx.compose.foundation.lazy.LazyRow(
+                                    state = state,
+                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    items(columns.size) { index ->
+                                        Column(Modifier.width(88.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            columns[index].forEach { app ->
+                                                val slotKey = "drawer:${app.uniqueKey}"
+                                                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                                                         GlowingAppIcon(
                                                             app = app,
                                                             iconTone = iconTone,
@@ -503,72 +453,18 @@ fun AppMatrixDrawer(
                                                             testTag = "drawer_icon_${app.packageName}"
                                                         )
                                                         Text(app.label, color = sl8Colors.onSurface, fontSize = 12.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                                                        }
-                                                    }
-                                                }
-                                                repeat((safeCols - rowApps.size).coerceAtLeast(0)) {
-                                                    Spacer(modifier = Modifier.weight(1f))
                                                 }
                                             }
                                         }
                                     }
                                 }
-
-                                // Cyber Horizontal Page Indicator Strip
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(34.dp)
-                                        .padding(vertical = 4.dp)
-                                        .testTag("drawer_page_indicator"),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = String.format(
-                                            Locale.US,
-                                            "PAGE %02d / %02d",
-                                            (pagerState.currentPage + 1).coerceAtMost(pageCount),
-                                            pageCount
-                                        ),
-                                        fontFamily = JetBrainsMonoFamily,
-                                        fontSize = 10.sp,
-                                        letterSpacing = 1.sp,
-                                        color = themeAccent,
-                                        modifier = Modifier.testTag("drawer_page_counter")
-                                    )
-
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        for (idx in 0 until pageCount) {
-                                            val active = idx == pagerState.currentPage
-                                            Box(
-                                                modifier = Modifier
-                                                    .width(if (active) 22.dp else 10.dp)
-                                                    .height(4.dp)
-                                                    .background(
-                                                        if (active) themeAccent else sl8Colors.outline.copy(alpha = 0.65f),
-                                                        RectangleShape
-                                                    )
-                                                    .clickable {
-                                                        coroutineScope.launch {
-                                                            pagerState.animateScrollToPage(idx)
-                                                        }
-                                                    }
-                                                    .testTag("drawer_page_dot_$idx")
-                                            )
-                                        }
-                                    }
-
-                                    Text(
-                                        text = stringResource(R.string.drawer_swipe_pages_hint),
-                                        fontFamily = JetBrainsMonoFamily,
-                                        fontSize = 9.sp,
-                                        letterSpacing = 0.8.sp,
-                                        color = sl8Colors.onSurfaceVariant.copy(alpha = 0.72f)
-                                    )
+                                val total = columns.size.coerceAtLeast(1)
+                                val visible = state.layoutInfo.visibleItemsInfo.size.coerceAtLeast(1)
+                                val fraction = (visible.toFloat() / total).coerceIn(0.08f, 1f)
+                                val progress = if (!state.canScrollForward && state.canScrollBackward) 1f else ((state.firstVisibleItemIndex + state.firstVisibleItemScrollOffset / (state.layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: 1).coerceAtLeast(1).toFloat()) / (total - visible).coerceAtLeast(1)).coerceIn(0f, 1f)
+                                BoxWithConstraints(Modifier.fillMaxWidth().height(24.dp)) {
+                                    Box(Modifier.fillMaxWidth().height(4.dp).align(Alignment.CenterStart).background(sl8Colors.outline))
+                                    Box(Modifier.align(Alignment.CenterStart).offset(x = maxWidth * (1f - fraction) * progress).width(maxWidth * fraction).height(4.dp).background(themeAccent))
                                 }
                             }
                         }
