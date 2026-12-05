@@ -118,6 +118,7 @@ fun AppMatrixDrawer(
     onCycleKeyboardLayout: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
     val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     BackHandler(enabled = isOpen) {
         if (isKeyboardOpen) {
@@ -150,9 +151,9 @@ fun AppMatrixDrawer(
                 .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            ObsidianVoid.copy(alpha = 0.86f),
-                            ObsidianSurface.copy(alpha = 0.90f),
-                            ObsidianVoid.copy(alpha = 0.94f)
+                            sl8Colors.background.copy(alpha = 0.86f),
+                            sl8Colors.surface.copy(alpha = 0.90f),
+                            sl8Colors.background.copy(alpha = 0.94f)
                         )
                     )
                 )
@@ -221,13 +222,13 @@ fun AppMatrixDrawer(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(if (isLandscape) 42.dp else 48.dp)
-                                .background(ObsidianElevated, RectangleShape)
+                                .background(sl8Colors.surfaceVariant, RectangleShape)
                                 .border(
                                     width = if (isKeyboardOpen || searchQuery.isNotEmpty()) 1.dp else 0.85.dp,
                                     color = if (isKeyboardOpen || searchQuery.isNotEmpty()) {
                                         themeAccent.copy(alpha = 0.82f)
                                     } else {
-                                        HairlineSilver
+                                        sl8Colors.outlineVariant
                                     },
                                     shape = RectangleShape
                                 )
@@ -261,7 +262,7 @@ fun AppMatrixDrawer(
                                     Text(
                                         text = stringResource(R.string.drawer_search_placeholder),
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = TitaniumSilver.copy(alpha = 0.65f),
+                                        color = sl8Colors.onSurfaceVariant.copy(alpha = 0.65f),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -272,7 +273,7 @@ fun AppMatrixDrawer(
                                         Text(
                                             text = beforeCursor,
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = CyberWhite,
+                                            color = sl8Colors.onSurface,
                                             maxLines = 1,
                                             softWrap = false
                                         )
@@ -290,7 +291,7 @@ fun AppMatrixDrawer(
                                         Text(
                                             text = afterCursor,
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = CyberWhite,
+                                            color = sl8Colors.onSurface,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -307,7 +308,7 @@ fun AppMatrixDrawer(
                                     Icon(
                                         imageVector = Icons.Outlined.Close,
                                         contentDescription = stringResource(R.string.cd_clear_search),
-                                        tint = TitaniumSilver,
+                                        tint = sl8Colors.onSurfaceVariant,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 }
@@ -324,10 +325,10 @@ fun AppMatrixDrawer(
                             Box(
                                 modifier = Modifier
                                     .size(40.dp)
-                                    .background(if (isKeyboardOpen) themeAccent.copy(alpha = 0.15f) else ObsidianElevated, RectangleShape)
+                                    .background(if (isKeyboardOpen) themeAccent.copy(alpha = 0.15f) else sl8Colors.surfaceVariant, RectangleShape)
                                     .border(
                                         width = if (isKeyboardOpen) 1.dp else 0.75.dp,
-                                        color = if (isKeyboardOpen) themeAccent else HairlineSilver,
+                                        color = if (isKeyboardOpen) themeAccent else sl8Colors.outlineVariant,
                                         shape = RectangleShape
                                     ),
                                 contentAlignment = Alignment.Center
@@ -335,7 +336,7 @@ fun AppMatrixDrawer(
                                 Icon(
                                     imageVector = Icons.Outlined.Keyboard,
                                     contentDescription = stringResource(R.string.cd_keyboard_toggle),
-                                    tint = if (isKeyboardOpen) themeAccent else CyberWhite,
+                                    tint = if (isKeyboardOpen) themeAccent else sl8Colors.onSurface,
                                     modifier = Modifier.size(19.dp)
                                 )
                             }
@@ -352,8 +353,8 @@ fun AppMatrixDrawer(
                                 Box(
                                     modifier = Modifier
                                         .size(40.dp)
-                                        .background(ObsidianElevated, RectangleShape)
-                                        .border(0.75.dp, HairlineSilver, RectangleShape),
+                                        .background(sl8Colors.surfaceVariant, RectangleShape)
+                                        .border(0.75.dp, sl8Colors.outlineVariant, RectangleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -376,14 +377,14 @@ fun AppMatrixDrawer(
                             Box(
                                 modifier = Modifier
                                     .size(40.dp)
-                                    .background(ObsidianElevated, RectangleShape)
-                                    .border(0.75.dp, HairlineSilver, RectangleShape),
+                                    .background(sl8Colors.surfaceVariant, RectangleShape)
+                                    .border(0.75.dp, sl8Colors.outlineVariant, RectangleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                                     contentDescription = stringResource(R.string.cd_close_drawer),
-                                    tint = CyberWhite
+                                    tint = sl8Colors.onSurface
                                 )
                             }
                         }
@@ -402,20 +403,20 @@ fun AppMatrixDrawer(
                                 Icon(
                                     imageVector = Icons.Outlined.Widgets,
                                     contentDescription = null,
-                                    tint = TitaniumSilver.copy(alpha = 0.55f),
+                                    tint = sl8Colors.onSurfaceVariant.copy(alpha = 0.55f),
                                     modifier = Modifier.size(40.dp)
                                 )
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Text(
                                     text = stringResource(R.string.drawer_empty_title),
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = CyberWhite
+                                    color = sl8Colors.onSurface
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = stringResource(R.string.drawer_empty_subtitle),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = TitaniumSilver
+                                    color = sl8Colors.onSurfaceVariant
                                 )
                             }
                         }
@@ -501,7 +502,7 @@ fun AppMatrixDrawer(
                                                             glyphSize = 36.dp,
                                                             testTag = "drawer_icon_${app.packageName}"
                                                         )
-                                                        Text(app.label, color = CyberWhite, fontSize = 12.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                                        Text(app.label, color = sl8Colors.onSurface, fontSize = 12.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                                         }
                                                     }
                                                 }
@@ -548,7 +549,7 @@ fun AppMatrixDrawer(
                                                     .width(if (active) 22.dp else 10.dp)
                                                     .height(4.dp)
                                                     .background(
-                                                        if (active) themeAccent else GunmetalSilver.copy(alpha = 0.65f),
+                                                        if (active) themeAccent else sl8Colors.outline.copy(alpha = 0.65f),
                                                         RectangleShape
                                                     )
                                                     .clickable {
@@ -566,7 +567,7 @@ fun AppMatrixDrawer(
                                         fontFamily = JetBrainsMonoFamily,
                                         fontSize = 9.sp,
                                         letterSpacing = 0.8.sp,
-                                        color = TitaniumSilver.copy(alpha = 0.72f)
+                                        color = sl8Colors.onSurfaceVariant.copy(alpha = 0.72f)
                                     )
                                 }
                             }
