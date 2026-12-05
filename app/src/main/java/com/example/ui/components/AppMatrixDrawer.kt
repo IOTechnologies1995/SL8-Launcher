@@ -152,9 +152,9 @@ fun AppMatrixDrawer(
                 .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            sl8Colors.background.copy(alpha = 0.86f),
-                            sl8Colors.surface.copy(alpha = 0.90f),
-                            sl8Colors.background.copy(alpha = 0.94f)
+                            sl8Colors.background,
+                            sl8Colors.surface,
+                            sl8Colors.background
                         )
                     )
                 )
@@ -425,13 +425,14 @@ fun AppMatrixDrawer(
                         BoxWithConstraints(
                             modifier = Modifier.weight(1f).fillMaxWidth().testTag("drawer_app_grid")
                         ) {
-                            val rows = ((maxHeight.value - 34f) / 110f).toInt().coerceIn(1, 6)
+                            val rows = ((maxHeight.value - 34f) / 120f).toInt().coerceIn(1, 6)
                             val columns = remember(apps, rows) { apps.chunked(rows) }
                             val state = androidx.compose.foundation.lazy.rememberLazyListState()
                             LaunchedEffect(searchQuery) { if (columns.isNotEmpty()) state.scrollToItem(0) }
                             Column(Modifier.fillMaxSize()) {
                                 androidx.compose.foundation.lazy.LazyRow(
                                     state = state,
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
                                     modifier = Modifier.weight(1f).fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
@@ -439,7 +440,7 @@ fun AppMatrixDrawer(
                                         Column(Modifier.width(88.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                             columns[index].forEach { app ->
                                                 val slotKey = "drawer:${app.uniqueKey}"
-                                                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Column(Modifier.fillMaxWidth().height(110.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                                         GlowingAppIcon(
                                                             app = app,
                                                             iconTone = iconTone,
@@ -452,7 +453,7 @@ fun AppMatrixDrawer(
                                                             glyphSize = 36.dp,
                                                             testTag = "drawer_icon_${app.packageName}"
                                                         )
-                                                        Text(app.label, color = sl8Colors.onSurface, fontSize = 12.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                                        Text(app.label, modifier = Modifier.fillMaxWidth().height(36.dp), color = sl8Colors.onSurface, fontSize = 12.sp, minLines = 2, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                                 }
                                             }
                                         }
