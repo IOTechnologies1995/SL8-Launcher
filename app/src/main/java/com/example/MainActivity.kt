@@ -126,7 +126,8 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
-            Sl8Theme {
+            val personalization = com.example.ui.theme.rememberSl8Personalization()
+            Sl8Theme(personalization = personalization) {
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
                 LauncherHomeScreen(
