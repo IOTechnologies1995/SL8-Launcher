@@ -135,6 +135,7 @@ fun HudHeader(
     onMediaKey: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
     val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     var currentTimeMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     var isIslandExpanded by remember { mutableStateOf(false) }
@@ -177,9 +178,9 @@ fun HudHeader(
         ClockScaleMode.HERO -> if (isLandscape) 54.sp else 74.sp
     }
     val (digitColor, colonColor) = when (preferences.clockToneMode) {
-        ClockToneMode.SILVER -> BrushedSilver to themeAccent
-        ClockToneMode.CYAN -> themeAccent to CyberWhite
-        ClockToneMode.PURE -> CyberWhite to TitaniumSilver
+        ClockToneMode.SILVER -> sl8Colors.secondary to themeAccent
+        ClockToneMode.CYAN -> themeAccent to sl8Colors.onSurface
+        ClockToneMode.PURE -> sl8Colors.onSurface to sl8Colors.onSurfaceVariant
     }
 
     Column(
@@ -281,7 +282,7 @@ fun HudHeader(
                         Text(
                             text = dateLabel,
                             style = MaterialTheme.typography.labelMedium,
-                            color = TitaniumSilver,
+                            color = sl8Colors.onSurfaceVariant,
                             modifier = Modifier
                                 .padding(bottom = if (preferences.weatherEnabled || preferences.batteryWidgetEnabled) 2.dp else 8.dp)
                                 .testTag("hud_clock_date")
@@ -299,7 +300,7 @@ fun HudHeader(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(2.dp)
-                    .background(GunmetalSilver.copy(alpha = 0.55f))
+                    .background(sl8Colors.outline.copy(alpha = 0.55f))
                     .testTag("hud_seconds_bar")
             ) {
                 Box(
@@ -309,7 +310,7 @@ fun HudHeader(
                         .background(
                             brush = Brush.horizontalGradient(
                                 colors = listOf(
-                                    TitaniumSilver.copy(alpha = 0.45f),
+                                    sl8Colors.onSurfaceVariant.copy(alpha = 0.45f),
                                     colonColor
                                 )
                             )
@@ -327,6 +328,7 @@ private fun CyberStatusBar(
     onToggleIsland: () -> Unit,
     onMediaKey: (Int) -> Unit
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
     val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     var controlsExpanded by remember { mutableStateOf(false) }
     val carrierLabel = telemetry.carrierName
@@ -343,9 +345,9 @@ private fun CyberStatusBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(ObsidianVoid.copy(alpha = 0.48f))
+                .background(sl8Colors.background.copy(alpha = 0.48f))
                 .pointerInput(Unit) { detectVerticalDragGestures { change, amount -> if (kotlin.math.abs(amount) > 3f) { change.consume(); controlsExpanded = amount > 0 } } }
-                .border(0.75.dp, HairlineSilver, RectangleShape)
+                .border(0.75.dp, sl8Colors.outlineVariant, RectangleShape)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
@@ -365,9 +367,9 @@ private fun CyberStatusBar(
                         letterSpacing = 0.8.sp
                     ),
                     color = if (telemetry.isSimReady || telemetry.isCellularConnected) {
-                        CyberWhite
+                        sl8Colors.onSurface
                     } else {
-                        TitaniumSilver
+                        sl8Colors.onSurfaceVariant
                     },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -395,7 +397,7 @@ private fun CyberStatusBar(
                     Icon(
                         imageVector = if (telemetry.isWifiConnected) Icons.Outlined.Wifi else Icons.Outlined.WifiOff,
                         contentDescription = telemetry.wifiLabel,
-                        tint = if (telemetry.isWifiConnected) themeAccent else TitaniumSilver.copy(alpha = 0.65f),
+                        tint = if (telemetry.isWifiConnected) themeAccent else sl8Colors.onSurfaceVariant.copy(alpha = 0.65f),
                         modifier = Modifier.size(14.dp)
                     )
                 }
@@ -405,7 +407,7 @@ private fun CyberStatusBar(
                     modifier = Modifier
                         .width(1.dp)
                         .height(10.dp)
-                        .background(GunmetalSilver)
+                        .background(sl8Colors.outline)
                 )
 
                 // 4. Minimalistic Battery Indicator (Sharp gauge + percentage)
@@ -439,7 +441,7 @@ private fun CyberStatusBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(ObsidianSurface.copy(alpha = 0.94f))
+                    .background(sl8Colors.surface.copy(alpha = 0.94f))
                     .border(1.dp, themeAccent.copy(alpha = 0.65f), RectangleShape)
                     .padding(horizontal = 12.dp, vertical = 6.dp)
                     .testTag("now_playing_expanded_tray"),
@@ -454,7 +456,7 @@ private fun CyberStatusBar(
                     Icon(
                         imageVector = Icons.Outlined.GraphicEq,
                         contentDescription = null,
-                        tint = if (telemetry.isAudioPlaying) themeAccent else TitaniumSilver,
+                        tint = if (telemetry.isAudioPlaying) themeAccent else sl8Colors.onSurfaceVariant,
                         modifier = Modifier.size(18.dp)
                     )
                     Column {
@@ -468,13 +470,13 @@ private fun CyberStatusBar(
                                 fontFamily = JetBrainsMonoFamily,
                                 letterSpacing = 1.sp
                             ),
-                            color = if (telemetry.isAudioPlaying) themeAccent else CyberWhite,
+                            color = if (telemetry.isAudioPlaying) themeAccent else sl8Colors.onSurface,
                             maxLines = 1
                         )
                         Text(
                             text = telemetry.audioStreamLabel.uppercase(Locale.getDefault()),
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                            color = TitaniumSilver,
+                            color = sl8Colors.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -494,7 +496,7 @@ private fun CyberStatusBar(
                         Icon(
                             imageVector = Icons.Outlined.SkipPrevious,
                             contentDescription = stringResource(R.string.cd_media_prev),
-                            tint = CyberWhite,
+                            tint = sl8Colors.onSurface,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -532,7 +534,7 @@ private fun CyberStatusBar(
                         Icon(
                             imageVector = Icons.Outlined.SkipNext,
                             contentDescription = stringResource(R.string.cd_media_next),
-                            tint = CyberWhite,
+                            tint = sl8Colors.onSurface,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -549,6 +551,7 @@ private fun NowPlayingDynamicIsland(
     expanded: Boolean,
     onClick: () -> Unit
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
     val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val islandDesc = stringResource(R.string.cd_now_playing_island)
     val islandShape = RoundedCornerShape(14.dp)
@@ -581,10 +584,10 @@ private fun NowPlayingDynamicIsland(
         modifier = Modifier
             .defaultMinSize(minHeight = 28.dp)
             .clip(islandShape)
-            .background(if (expanded || isAudioPlaying) Color(0xFF000000) else ObsidianElevated)
+            .background(if (expanded || isAudioPlaying) Color(0xFF000000) else sl8Colors.surfaceVariant)
             .border(
                 width = if (expanded || isAudioPlaying) 1.dp else 0.75.dp,
-                color = if (expanded || isAudioPlaying) themeAccent else GunmetalSilver,
+                color = if (expanded || isAudioPlaying) themeAccent else sl8Colors.outline,
                 shape = islandShape
             )
             .semantics { contentDescription = islandDesc }
@@ -603,7 +606,7 @@ private fun NowPlayingDynamicIsland(
             }
             val barW = 2.dp.toPx()
             val gap = (size.width - barW * 3f) / 2f
-            val color = if (isAudioPlaying) themeAccent else TitaniumSilver
+            val color = if (isAudioPlaying) themeAccent else sl8Colors.onSurfaceVariant
             for (i in 0 until 3) {
                 val h = (size.height * fractions[i]).coerceAtLeast(2f)
                 drawRect(
@@ -621,7 +624,7 @@ private fun NowPlayingDynamicIsland(
                 fontSize = 9.sp,
                 letterSpacing = 0.6.sp
             ),
-            color = if (isAudioPlaying) CyanBright else BrushedSilver,
+            color = if (isAudioPlaying) sl8Colors.onPrimaryContainer else sl8Colors.secondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.widthIn(max = 64.dp)
@@ -635,12 +638,13 @@ private fun MinimalBatteryIndicator(
     isCharging: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
     val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val clamped = percent.coerceIn(0, 100)
     val fillColor = when {
         isCharging -> themeAccent
-        clamped <= 20 -> CyberWhite
-        else -> BrushedSilver
+        clamped <= 20 -> sl8Colors.onSurface
+        else -> sl8Colors.secondary
     }
 
     Row(
@@ -655,14 +659,14 @@ private fun MinimalBatteryIndicator(
 
             // Outer sharp rectangular cell frame
             drawRect(
-                color = if (isCharging) themeAccent else TitaniumSilver,
+                color = if (isCharging) themeAccent else sl8Colors.onSurfaceVariant,
                 topLeft = Offset(strokePx / 2f, strokePx / 2f),
                 size = Size(bodyW - strokePx, size.height - strokePx),
                 style = Stroke(width = strokePx)
             )
             // Positive terminal nub
             drawRect(
-                color = if (isCharging) themeAccent else TitaniumSilver,
+                color = if (isCharging) themeAccent else sl8Colors.onSurfaceVariant,
                 topLeft = Offset(bodyW + 1.dp.toPx(), size.height * 0.28f),
                 size = Size(capW, size.height * 0.44f)
             )
@@ -694,7 +698,7 @@ private fun MinimalBatteryIndicator(
                 fontFamily = JetBrainsMonoFamily,
                 fontSize = 9.5.sp
             ),
-            color = if (isCharging) CyanBright else BrushedSilver,
+            color = if (isCharging) sl8Colors.onPrimaryContainer else sl8Colors.secondary,
             maxLines = 1
         )
     }
@@ -706,6 +710,7 @@ private fun CellularSignalBars(
     isActive: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
     val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val activeBars = when {
         !isActive || signalLevel < 0 -> 0
@@ -727,8 +732,8 @@ private fun CellularSignalBars(
             drawRect(
                 color = when {
                     lit -> themeAccent
-                    isActive -> GunmetalSilver
-                    else -> GunmetalSilver.copy(alpha = 0.45f)
+                    isActive -> sl8Colors.outline
+                    else -> sl8Colors.outline.copy(alpha = 0.45f)
                 },
                 topLeft = Offset(left, top),
                 size = Size(barWidth, barHeight)
@@ -747,6 +752,7 @@ private fun HudWeatherChip(
     isLoading: Boolean,
     onClick: () -> Unit
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
     val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val widgetDesc = stringResource(R.string.cd_weather_widget)
     val tempLabel = if (tempC != null) {
@@ -775,7 +781,7 @@ private fun HudWeatherChip(
     ) {
         Row(
             modifier = Modifier
-                .background(ObsidianSurface.copy(alpha = 0.86f), RectangleShape)
+                .background(sl8Colors.surface.copy(alpha = 0.86f), RectangleShape)
                 .border(0.85.dp, themeAccent.copy(alpha = 0.60f), RectangleShape)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -800,13 +806,13 @@ private fun HudWeatherChip(
                 Text(
                     text = tempLabel,
                     style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMonoFamily),
-                    color = CyberWhite,
+                    color = sl8Colors.onSurface,
                     maxLines = 1
                 )
                 Text(
                     text = subLabel,
                     style = MaterialTheme.typography.labelSmall,
-                    color = TitaniumSilver,
+                    color = sl8Colors.onSurfaceVariant,
                     fontSize = 9.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -823,12 +829,13 @@ private fun HudBatteryWidget(
     style: BatteryWidgetStyle,
     showStatus: Boolean
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
     val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val clamped = percent.coerceIn(0, 100)
     val widgetDesc = stringResource(R.string.cd_battery_widget)
     val accent = when {
-        isCharging -> CyanBright
-        clamped <= 20 -> CyberWhite
+        isCharging -> sl8Colors.onPrimaryContainer
+        clamped <= 20 -> sl8Colors.onSurface
         else -> themeAccent
     }
     val statusText = when {
@@ -849,7 +856,7 @@ private fun HudBatteryWidget(
             BatteryWidgetStyle.GAUGE_BAR -> {
                 Column(
                     modifier = Modifier
-                        .background(ObsidianSurface.copy(alpha = 0.86f), RectangleShape)
+                        .background(sl8Colors.surface.copy(alpha = 0.86f), RectangleShape)
                         .border(0.85.dp, accent.copy(alpha = 0.60f), RectangleShape)
                         .padding(horizontal = 9.dp, vertical = 6.dp),
                     horizontalAlignment = Alignment.End,
@@ -863,14 +870,14 @@ private fun HudBatteryWidget(
                             Icon(
                                 imageVector = Icons.Outlined.Bolt,
                                 contentDescription = null,
-                                tint = CyanBright,
+                                tint = sl8Colors.onPrimaryContainer,
                                 modifier = Modifier.size(13.dp)
                             )
                         }
                         Text(
                             text = "$clamped%",
                             style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMonoFamily),
-                            color = CyberWhite,
+                            color = sl8Colors.onSurface,
                             maxLines = 1
                         )
                     }
@@ -884,7 +891,7 @@ private fun HudBatteryWidget(
                         for (i in 0 until segments) {
                             val lit = i < litSegments || (i == 0 && clamped > 0)
                             drawRect(
-                                color = if (lit) accent else GunmetalSilver.copy(alpha = 0.55f),
+                                color = if (lit) accent else sl8Colors.outline.copy(alpha = 0.55f),
                                 topLeft = Offset(i * (segW + gap), 0f),
                                 size = Size(segW, size.height)
                             )
@@ -895,7 +902,7 @@ private fun HudBatteryWidget(
                         Text(
                             text = statusText,
                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
-                            color = if (isCharging) CyanBright else TitaniumSilver,
+                            color = if (isCharging) sl8Colors.onPrimaryContainer else sl8Colors.onSurfaceVariant,
                             fontSize = 8.5.sp,
                             maxLines = 1
                         )
@@ -906,7 +913,7 @@ private fun HudBatteryWidget(
             BatteryWidgetStyle.CYBER_CELL -> {
                 Row(
                     modifier = Modifier
-                        .background(ObsidianSurface.copy(alpha = 0.86f), RectangleShape)
+                        .background(sl8Colors.surface.copy(alpha = 0.86f), RectangleShape)
                         .border(0.85.dp, accent.copy(alpha = 0.60f), RectangleShape)
                         .padding(horizontal = 9.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -949,14 +956,14 @@ private fun HudBatteryWidget(
                                 Icon(
                                     imageVector = Icons.Outlined.Bolt,
                                     contentDescription = null,
-                                    tint = CyanBright,
+                                    tint = sl8Colors.onPrimaryContainer,
                                     modifier = Modifier.size(12.dp)
                                 )
                             }
                             Text(
                                 text = "$clamped%",
                                 style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMonoFamily),
-                                color = CyberWhite,
+                                color = sl8Colors.onSurface,
                                 maxLines = 1
                             )
                         }
@@ -964,7 +971,7 @@ private fun HudBatteryWidget(
                             Text(
                                 text = statusText,
                                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
-                                color = TitaniumSilver,
+                                color = sl8Colors.onSurfaceVariant,
                                 fontSize = 9.sp,
                                 maxLines = 1
                             )
@@ -976,7 +983,7 @@ private fun HudBatteryWidget(
             BatteryWidgetStyle.COMPACT_TEXT -> {
                 Column(
                     modifier = Modifier
-                        .background(ObsidianSurface.copy(alpha = 0.86f), RectangleShape)
+                        .background(sl8Colors.surface.copy(alpha = 0.86f), RectangleShape)
                         .border(0.85.dp, accent.copy(alpha = 0.60f), RectangleShape)
                         .padding(horizontal = 9.dp, vertical = 6.dp),
                     horizontalAlignment = Alignment.End
@@ -989,7 +996,7 @@ private fun HudBatteryWidget(
                             Icon(
                                 imageVector = Icons.Outlined.Bolt,
                                 contentDescription = null,
-                                tint = CyanBright,
+                                tint = sl8Colors.onPrimaryContainer,
                                 modifier = Modifier.size(12.dp)
                             )
                         }
@@ -999,7 +1006,7 @@ private fun HudBatteryWidget(
                                 fontFamily = JetBrainsMonoFamily,
                                 fontSize = 12.sp
                             ),
-                            color = CyberWhite,
+                            color = sl8Colors.onSurface,
                             maxLines = 1
                         )
                     }
@@ -1043,14 +1050,15 @@ private fun openSl8Companion(context: Context, label: String, fallback: Intent?)
 
 @Composable
 private fun Sl8ControlPanel() {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
     val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val context = LocalContext.current
     val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
     var volume by remember { mutableStateOf(audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat()) }
-    Column(Modifier.fillMaxWidth().background(ObsidianVoid.copy(alpha = 0.55f)).border(0.8.dp, themeAccent.copy(alpha = 0.65f), RectangleShape).padding(12.dp)) {
+    Column(Modifier.fillMaxWidth().background(sl8Colors.background.copy(alpha = 0.55f)).border(0.8.dp, themeAccent.copy(alpha = 0.65f), RectangleShape).padding(12.dp)) {
         Text("SL8 // CONTROL CENTER", color = themeAccent)
-        Text("MEDIA VOLUME", color = CyberWhite)
+        Text("MEDIA VOLUME", color = sl8Colors.onSurface)
         Slider(value = volume, onValueChange = { volume = it; audio.setStreamVolume(AudioManager.STREAM_MUSIC, it.roundToInt(), 0) }, valueRange = 0f..max.toFloat())
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             listOf("WI-FI" to Settings.ACTION_WIFI_SETTINGS, "BLUETOOTH" to Settings.ACTION_BLUETOOTH_SETTINGS, "SYSTEM" to Settings.ACTION_SETTINGS).forEach { (label, action) ->
