@@ -135,6 +135,7 @@ fun HudHeader(
     onMediaKey: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     var currentTimeMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     var isIslandExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -176,8 +177,8 @@ fun HudHeader(
         ClockScaleMode.HERO -> if (isLandscape) 54.sp else 74.sp
     }
     val (digitColor, colonColor) = when (preferences.clockToneMode) {
-        ClockToneMode.SILVER -> BrushedSilver to ElectricCyan
-        ClockToneMode.CYAN -> ElectricCyan to CyberWhite
+        ClockToneMode.SILVER -> BrushedSilver to themeAccent
+        ClockToneMode.CYAN -> themeAccent to CyberWhite
         ClockToneMode.PURE -> CyberWhite to TitaniumSilver
     }
 
@@ -326,6 +327,7 @@ private fun CyberStatusBar(
     onToggleIsland: () -> Unit,
     onMediaKey: (Int) -> Unit
 ) {
+    val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     var controlsExpanded by remember { mutableStateOf(false) }
     val carrierLabel = telemetry.carrierName
         .trim()
@@ -393,7 +395,7 @@ private fun CyberStatusBar(
                     Icon(
                         imageVector = if (telemetry.isWifiConnected) Icons.Outlined.Wifi else Icons.Outlined.WifiOff,
                         contentDescription = telemetry.wifiLabel,
-                        tint = if (telemetry.isWifiConnected) ElectricCyan else TitaniumSilver.copy(alpha = 0.65f),
+                        tint = if (telemetry.isWifiConnected) themeAccent else TitaniumSilver.copy(alpha = 0.65f),
                         modifier = Modifier.size(14.dp)
                     )
                 }
@@ -414,7 +416,7 @@ private fun CyberStatusBar(
                 )
             }
 
-            Text(if (controlsExpanded) "−" else "+", color = ElectricCyan, modifier = Modifier.clickable { controlsExpanded = !controlsExpanded }.padding(10.dp))
+            Text(if (controlsExpanded) "−" else "+", color = themeAccent, modifier = Modifier.clickable { controlsExpanded = !controlsExpanded }.padding(10.dp))
             Spacer(modifier = Modifier.width(6.dp))
 
             // 5. Far Right: Now Playing Dynamic Island Pill
@@ -438,7 +440,7 @@ private fun CyberStatusBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(ObsidianSurface.copy(alpha = 0.94f))
-                    .border(1.dp, ElectricCyan.copy(alpha = 0.65f), RectangleShape)
+                    .border(1.dp, themeAccent.copy(alpha = 0.65f), RectangleShape)
                     .padding(horizontal = 12.dp, vertical = 6.dp)
                     .testTag("now_playing_expanded_tray"),
                 verticalAlignment = Alignment.CenterVertically,
@@ -452,7 +454,7 @@ private fun CyberStatusBar(
                     Icon(
                         imageVector = Icons.Outlined.GraphicEq,
                         contentDescription = null,
-                        tint = if (telemetry.isAudioPlaying) ElectricCyan else TitaniumSilver,
+                        tint = if (telemetry.isAudioPlaying) themeAccent else TitaniumSilver,
                         modifier = Modifier.size(18.dp)
                     )
                     Column {
@@ -466,7 +468,7 @@ private fun CyberStatusBar(
                                 fontFamily = JetBrainsMonoFamily,
                                 letterSpacing = 1.sp
                             ),
-                            color = if (telemetry.isAudioPlaying) ElectricCyan else CyberWhite,
+                            color = if (telemetry.isAudioPlaying) themeAccent else CyberWhite,
                             maxLines = 1
                         )
                         Text(
@@ -505,8 +507,8 @@ private fun CyberStatusBar(
                         Box(
                             modifier = Modifier
                                 .size(34.dp)
-                                .background(CyanSubtle, RectangleShape)
-                                .border(0.9.dp, ElectricCyan, RectangleShape),
+                                .background(themeAccent.copy(alpha = 0.15f), RectangleShape)
+                                .border(0.9.dp, themeAccent, RectangleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -516,7 +518,7 @@ private fun CyberStatusBar(
                                     Icons.Outlined.PlayArrow
                                 },
                                 contentDescription = stringResource(R.string.cd_media_play_pause),
-                                tint = ElectricCyan,
+                                tint = themeAccent,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -547,6 +549,7 @@ private fun NowPlayingDynamicIsland(
     expanded: Boolean,
     onClick: () -> Unit
 ) {
+    val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val islandDesc = stringResource(R.string.cd_now_playing_island)
     val islandShape = RoundedCornerShape(14.dp)
     val transition = rememberInfiniteTransition(label = "island_eq")
@@ -581,7 +584,7 @@ private fun NowPlayingDynamicIsland(
             .background(if (expanded || isAudioPlaying) Color(0xFF000000) else ObsidianElevated)
             .border(
                 width = if (expanded || isAudioPlaying) 1.dp else 0.75.dp,
-                color = if (expanded || isAudioPlaying) ElectricCyan else GunmetalSilver,
+                color = if (expanded || isAudioPlaying) themeAccent else GunmetalSilver,
                 shape = islandShape
             )
             .semantics { contentDescription = islandDesc }
@@ -600,7 +603,7 @@ private fun NowPlayingDynamicIsland(
             }
             val barW = 2.dp.toPx()
             val gap = (size.width - barW * 3f) / 2f
-            val color = if (isAudioPlaying) ElectricCyan else TitaniumSilver
+            val color = if (isAudioPlaying) themeAccent else TitaniumSilver
             for (i in 0 until 3) {
                 val h = (size.height * fractions[i]).coerceAtLeast(2f)
                 drawRect(
@@ -632,9 +635,10 @@ private fun MinimalBatteryIndicator(
     isCharging: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val clamped = percent.coerceIn(0, 100)
     val fillColor = when {
-        isCharging -> ElectricCyan
+        isCharging -> themeAccent
         clamped <= 20 -> CyberWhite
         else -> BrushedSilver
     }
@@ -651,14 +655,14 @@ private fun MinimalBatteryIndicator(
 
             // Outer sharp rectangular cell frame
             drawRect(
-                color = if (isCharging) ElectricCyan else TitaniumSilver,
+                color = if (isCharging) themeAccent else TitaniumSilver,
                 topLeft = Offset(strokePx / 2f, strokePx / 2f),
                 size = Size(bodyW - strokePx, size.height - strokePx),
                 style = Stroke(width = strokePx)
             )
             // Positive terminal nub
             drawRect(
-                color = if (isCharging) ElectricCyan else TitaniumSilver,
+                color = if (isCharging) themeAccent else TitaniumSilver,
                 topLeft = Offset(bodyW + 1.dp.toPx(), size.height * 0.28f),
                 size = Size(capW, size.height * 0.44f)
             )
@@ -679,7 +683,7 @@ private fun MinimalBatteryIndicator(
             Icon(
                 imageVector = Icons.Outlined.Bolt,
                 contentDescription = null,
-                tint = ElectricCyan,
+                tint = themeAccent,
                 modifier = Modifier.size(11.dp)
             )
         }
@@ -702,6 +706,7 @@ private fun CellularSignalBars(
     isActive: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val activeBars = when {
         !isActive || signalLevel < 0 -> 0
         else -> signalLevel.coerceIn(0, 4)
@@ -721,7 +726,7 @@ private fun CellularSignalBars(
 
             drawRect(
                 color = when {
-                    lit -> ElectricCyan
+                    lit -> themeAccent
                     isActive -> GunmetalSilver
                     else -> GunmetalSilver.copy(alpha = 0.45f)
                 },
@@ -742,6 +747,7 @@ private fun HudWeatherChip(
     isLoading: Boolean,
     onClick: () -> Unit
 ) {
+    val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val widgetDesc = stringResource(R.string.cd_weather_widget)
     val tempLabel = if (tempC != null) {
         val display = if (useFahrenheit) (tempC * 9.0 / 5.0 + 32.0).roundToInt() else tempC.roundToInt()
@@ -770,14 +776,14 @@ private fun HudWeatherChip(
         Row(
             modifier = Modifier
                 .background(ObsidianSurface.copy(alpha = 0.86f), RectangleShape)
-                .border(0.85.dp, ElectricCyan.copy(alpha = 0.60f), RectangleShape)
+                .border(0.85.dp, themeAccent.copy(alpha = 0.60f), RectangleShape)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             if (isLoading) {
                 CircularProgressIndicator(
-                    color = ElectricCyan,
+                    color = themeAccent,
                     strokeWidth = 1.6.dp,
                     modifier = Modifier.size(16.dp)
                 )
@@ -785,7 +791,7 @@ private fun HudWeatherChip(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = ElectricCyan,
+                    tint = themeAccent,
                     modifier = Modifier.size(17.dp)
                 )
             }
@@ -817,12 +823,13 @@ private fun HudBatteryWidget(
     style: BatteryWidgetStyle,
     showStatus: Boolean
 ) {
+    val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val clamped = percent.coerceIn(0, 100)
     val widgetDesc = stringResource(R.string.cd_battery_widget)
     val accent = when {
         isCharging -> CyanBright
         clamped <= 20 -> CyberWhite
-        else -> ElectricCyan
+        else -> themeAccent
     }
     val statusText = when {
         isCharging -> "CHG"
@@ -1036,17 +1043,18 @@ private fun openSl8Companion(context: Context, label: String, fallback: Intent?)
 
 @Composable
 private fun Sl8ControlPanel() {
+    val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val context = LocalContext.current
     val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
     var volume by remember { mutableStateOf(audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat()) }
-    Column(Modifier.fillMaxWidth().background(ObsidianVoid.copy(alpha = 0.55f)).border(0.8.dp, ElectricCyan.copy(alpha = 0.65f), RectangleShape).padding(12.dp)) {
-        Text("SL8 // CONTROL CENTER", color = ElectricCyan)
+    Column(Modifier.fillMaxWidth().background(ObsidianVoid.copy(alpha = 0.55f)).border(0.8.dp, themeAccent.copy(alpha = 0.65f), RectangleShape).padding(12.dp)) {
+        Text("SL8 // CONTROL CENTER", color = themeAccent)
         Text("MEDIA VOLUME", color = CyberWhite)
         Slider(value = volume, onValueChange = { volume = it; audio.setStreamVolume(AudioManager.STREAM_MUSIC, it.roundToInt(), 0) }, valueRange = 0f..max.toFloat())
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             listOf("WI-FI" to Settings.ACTION_WIFI_SETTINGS, "BLUETOOTH" to Settings.ACTION_BLUETOOTH_SETTINGS, "SYSTEM" to Settings.ACTION_SETTINGS).forEach { (label, action) ->
-                Text(label, color = ElectricCyan, modifier = Modifier.clickable { runCatching { context.startActivity(Intent(action)) } }.padding(vertical = 12.dp))
+                Text(label, color = themeAccent, modifier = Modifier.clickable { runCatching { context.startActivity(Intent(action)) } }.padding(vertical = 12.dp))
             }
         }
     }
