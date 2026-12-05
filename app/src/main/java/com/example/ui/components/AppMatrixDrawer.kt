@@ -118,6 +118,7 @@ fun AppMatrixDrawer(
     onCycleKeyboardLayout: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     BackHandler(enabled = isOpen) {
         if (isKeyboardOpen) {
             onHideKeyboard()
@@ -205,7 +206,7 @@ fun AppMatrixDrawer(
                                 modifier = Modifier
                                     .width(46.dp)
                                     .height(3.dp)
-                                    .background(ElectricCyan.copy(alpha = 0.72f), RectangleShape)
+                                    .background(themeAccent.copy(alpha = 0.72f), RectangleShape)
                             )
                         }
                     }
@@ -224,7 +225,7 @@ fun AppMatrixDrawer(
                                 .border(
                                     width = if (isKeyboardOpen || searchQuery.isNotEmpty()) 1.dp else 0.85.dp,
                                     color = if (isKeyboardOpen || searchQuery.isNotEmpty()) {
-                                        ElectricCyan.copy(alpha = 0.82f)
+                                        themeAccent.copy(alpha = 0.82f)
                                     } else {
                                         HairlineSilver
                                     },
@@ -238,7 +239,7 @@ fun AppMatrixDrawer(
                             Icon(
                                 imageVector = Icons.Outlined.Search,
                                 contentDescription = null,
-                                tint = ElectricCyan,
+                                tint = themeAccent,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
@@ -253,7 +254,7 @@ fun AppMatrixDrawer(
                                             modifier = Modifier
                                                 .width(2.dp)
                                                 .height(16.dp)
-                                                .background(ElectricCyan.copy(alpha = cursorAlpha))
+                                                .background(themeAccent.copy(alpha = cursorAlpha))
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
                                     }
@@ -282,7 +283,7 @@ fun AppMatrixDrawer(
                                                 .padding(horizontal = 1.dp)
                                                 .width(2.dp)
                                                 .height(16.dp)
-                                                .background(ElectricCyan.copy(alpha = cursorAlpha))
+                                                .background(themeAccent.copy(alpha = cursorAlpha))
                                         )
                                     }
                                     if (afterCursor.isNotEmpty()) {
@@ -323,10 +324,10 @@ fun AppMatrixDrawer(
                             Box(
                                 modifier = Modifier
                                     .size(40.dp)
-                                    .background(if (isKeyboardOpen) CyanSubtle else ObsidianElevated, RectangleShape)
+                                    .background(if (isKeyboardOpen) themeAccent.copy(alpha = 0.15f) else ObsidianElevated, RectangleShape)
                                     .border(
                                         width = if (isKeyboardOpen) 1.dp else 0.75.dp,
-                                        color = if (isKeyboardOpen) ElectricCyan else HairlineSilver,
+                                        color = if (isKeyboardOpen) themeAccent else HairlineSilver,
                                         shape = RectangleShape
                                     ),
                                 contentAlignment = Alignment.Center
@@ -334,7 +335,7 @@ fun AppMatrixDrawer(
                                 Icon(
                                     imageVector = Icons.Outlined.Keyboard,
                                     contentDescription = stringResource(R.string.cd_keyboard_toggle),
-                                    tint = if (isKeyboardOpen) ElectricCyan else CyberWhite,
+                                    tint = if (isKeyboardOpen) themeAccent else CyberWhite,
                                     modifier = Modifier.size(19.dp)
                                 )
                             }
@@ -358,7 +359,7 @@ fun AppMatrixDrawer(
                                     Icon(
                                         imageVector = Icons.Outlined.Tune,
                                         contentDescription = stringResource(R.string.cd_keyboard_settings_button),
-                                        tint = ElectricCyan,
+                                        tint = themeAccent,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -532,7 +533,7 @@ fun AppMatrixDrawer(
                                         fontFamily = JetBrainsMonoFamily,
                                         fontSize = 10.sp,
                                         letterSpacing = 1.sp,
-                                        color = ElectricCyan,
+                                        color = themeAccent,
                                         modifier = Modifier.testTag("drawer_page_counter")
                                     )
 
@@ -547,7 +548,7 @@ fun AppMatrixDrawer(
                                                     .width(if (active) 22.dp else 10.dp)
                                                     .height(4.dp)
                                                     .background(
-                                                        if (active) ElectricCyan else GunmetalSilver.copy(alpha = 0.65f),
+                                                        if (active) themeAccent else GunmetalSilver.copy(alpha = 0.65f),
                                                         RectangleShape
                                                     )
                                                     .clickable {
