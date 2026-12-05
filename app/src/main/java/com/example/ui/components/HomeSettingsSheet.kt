@@ -119,6 +119,7 @@ fun HomeSettingsSheet(
     onResetLayout: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
@@ -148,7 +149,7 @@ fun HomeSettingsSheet(
                     Text(
                         text = stringResource(R.string.home_settings_title),
                         style = MaterialTheme.typography.headlineSmall,
-                        color = ElectricCyan
+                        color = themeAccent
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
@@ -378,7 +379,7 @@ fun HomeSettingsSheet(
                     SheetActionRow(
                         icon = Icons.Outlined.MyLocation,
                         label = stringResource(R.string.settings_weather_sync_gps),
-                        accent = ElectricCyan,
+                        accent = themeAccent,
                         onClick = onSyncWeatherGps,
                         testTag = "weather_sync_gps_button"
                     )
@@ -402,9 +403,9 @@ fun HomeSettingsSheet(
                             shape = RectangleShape,
                             textStyle = MaterialTheme.typography.bodySmall.copy(color = CyberWhite),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = ElectricCyan,
+                                focusedBorderColor = themeAccent,
                                 unfocusedBorderColor = HairlineSilver,
-                                cursorColor = ElectricCyan
+                                cursorColor = themeAccent
                             ),
                             modifier = Modifier
                                 .weight(1f)
@@ -482,7 +483,7 @@ fun HomeSettingsSheet(
                     icon = Icons.Outlined.Wallpaper,
                     label = "System / Live Wallpaper",
                     badgeText = if (preferences.wallpaperPreset == Sl8WallpaperPreset.SYSTEM) "ACTIVE" else null,
-                    accent = if (preferences.wallpaperPreset == Sl8WallpaperPreset.SYSTEM) ElectricCyan else CyberWhite,
+                    accent = if (preferences.wallpaperPreset == Sl8WallpaperPreset.SYSTEM) themeAccent else CyberWhite,
                     onClick = { onWallpaperPresetChange(Sl8WallpaperPreset.SYSTEM) },
                     testTag = "wallpaper_system_button"
                 )
@@ -596,7 +597,7 @@ fun HomeSettingsSheet(
                     icon = Icons.Outlined.AddPhotoAlternate,
                     label = stringResource(R.string.settings_wallpaper_pick_custom),
                     badgeText = if (preferences.wallpaperPreset == Sl8WallpaperPreset.CUSTOM) "ACTIVE" else null,
-                    accent = if (preferences.wallpaperPreset == Sl8WallpaperPreset.CUSTOM) ElectricCyan else CyberWhite,
+                    accent = if (preferences.wallpaperPreset == Sl8WallpaperPreset.CUSTOM) themeAccent else CyberWhite,
                     onClick = onPickCustomWallpaper,
                     testTag = "wallpaper_pick_custom_button"
                 )
@@ -727,7 +728,7 @@ fun HomeSettingsSheet(
                         icon = Icons.Outlined.PlayArrow,
                         label = stringResource(R.string.settings_charging_anim_preview),
                         badgeText = "LIVE",
-                        accent = ElectricCyan,
+                        accent = themeAccent,
                         onClick = onPreviewChargingAnimation,
                         testTag = "charging_anim_preview_button"
                     )
@@ -837,7 +838,7 @@ fun HomeSettingsSheet(
                     icon = Icons.Outlined.CreateNewFolder,
                     label = stringResource(R.string.settings_create_folder),
                     badgeText = preferences.homeFolders.size.takeIf { it > 0 }?.toString(),
-                    accent = ElectricCyan,
+                    accent = themeAccent,
                     onClick = onCreateFolder,
                     testTag = "create_folder_row"
                 )
@@ -845,7 +846,7 @@ fun HomeSettingsSheet(
                     icon = Icons.Outlined.Widgets,
                     label = stringResource(R.string.settings_add_widget),
                     badgeText = preferences.homeWidgets.size.takeIf { it > 0 }?.toString(),
-                    accent = ElectricCyan,
+                    accent = themeAccent,
                     onClick = onOpenWidgetPicker,
                     testTag = "add_widget_row"
                 )
@@ -862,7 +863,7 @@ fun HomeSettingsSheet(
                     icon = Icons.Outlined.Keyboard,
                     label = stringResource(R.string.settings_open_keyboard_settings),
                     badgeText = "SEPARATE",
-                    accent = ElectricCyan,
+                    accent = themeAccent,
                     onClick = onOpenKeyboardSettings,
                     testTag = "open_keyboard_settings_row"
                 )
@@ -870,7 +871,7 @@ fun HomeSettingsSheet(
                     icon = Icons.Outlined.Home,
                     label = stringResource(R.string.settings_set_default),
                     badgeText = if (isDefaultLauncher) "ACTIVE" else null,
-                    accent = if (isDefaultLauncher) ElectricCyan else CyberWhite,
+                    accent = if (isDefaultLauncher) themeAccent else CyberWhite,
                     onClick = onSetDefaultLauncher,
                     testTag = "set_default_launcher_row"
                 )
@@ -888,6 +889,7 @@ fun HomeSettingsSheet(
 
 @Composable
 private fun ClockLivePreviewBox(preferences: LauncherPreferences) {
+    val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val now = remember { Date() }
     val timePattern = if (preferences.clockUse24Hour) "HH:mm" else "hh:mm"
     val formatted = remember(preferences.clockUse24Hour) {
@@ -901,8 +903,8 @@ private fun ClockLivePreviewBox(preferences: LauncherPreferences) {
         SimpleDateFormat("EEE • MMM dd", Locale.getDefault()).format(now).uppercase(Locale.getDefault())
     }
     val (digitColor, colonColor) = when (preferences.clockToneMode) {
-        ClockToneMode.SILVER -> BrushedSilver to ElectricCyan
-        ClockToneMode.CYAN -> ElectricCyan to CyberWhite
+        ClockToneMode.SILVER -> BrushedSilver to themeAccent
+        ClockToneMode.CYAN -> themeAccent to CyberWhite
         ClockToneMode.PURE -> CyberWhite to TitaniumSilver
     }
     val previewSize = when (preferences.clockScaleMode) {
@@ -915,7 +917,7 @@ private fun ClockLivePreviewBox(preferences: LauncherPreferences) {
         modifier = Modifier
             .fillMaxWidth()
             .background(ObsidianVoid.copy(alpha = 0.88f), RectangleShape)
-            .border(0.85.dp, ElectricCyan.copy(alpha = 0.50f), RectangleShape)
+            .border(0.85.dp, themeAccent.copy(alpha = 0.50f), RectangleShape)
             .padding(horizontal = 14.dp, vertical = 12.dp)
             .testTag("clock_preview_box"),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -981,6 +983,7 @@ private fun Sl8CollapsibleSettingsSection(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     content: @Composable () -> Unit
 ) {
+    val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     var expanded by rememberSaveable { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -989,9 +992,9 @@ private fun Sl8CollapsibleSettingsSection(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Icon(icon, contentDescription = null, tint = ElectricCyan)
+            Icon(icon, contentDescription = null, tint = themeAccent)
             Text(title, modifier = Modifier.weight(1f), color = CyberWhite)
-            Text(if (expanded) "−" else "+", color = ElectricCyan)
+            Text(if (expanded) "−" else "+", color = themeAccent)
         }
         if (expanded) {
             Column(modifier = Modifier.fillMaxWidth().padding(8.dp),
