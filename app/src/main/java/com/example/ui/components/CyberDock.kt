@@ -52,6 +52,7 @@ fun CyberDock(
     onOpenDrawer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
     val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     BoxWithConstraints(
         modifier = modifier
@@ -103,8 +104,8 @@ fun CyberDock(
                 .background(
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            ObsidianElevated.copy(alpha = 0.86f),
-                            ObsidianGlass
+                            sl8Colors.surfaceVariant.copy(alpha = 0.86f),
+                            sl8Colors.surface.copy(alpha = 0.77f)
                         )
                     )
                 )
@@ -112,9 +113,9 @@ fun CyberDock(
                     width = 0.9.dp,
                     brush = Brush.horizontalGradient(
                         colors = listOf(
-                            HairlineSilver,
+                            sl8Colors.outlineVariant,
                             themeAccent.copy(alpha = 0.65f),
-                            HairlineSilver
+                            sl8Colors.outlineVariant
                         )
                     ),
                     shape = RectangleShape
