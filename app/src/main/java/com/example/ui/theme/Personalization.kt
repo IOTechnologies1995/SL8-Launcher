@@ -23,6 +23,12 @@ class Sl8Personalization(context: Context) {
         private set
     var inscription by mutableStateOf(prefs.getString("inscription", "").orEmpty())
         private set
+    var glassIcons by mutableStateOf(prefs.getBoolean("glass_icons", false))
+        private set
+    fun setGlassIconsEnabled(value: Boolean) {
+        glassIcons = value
+        prefs.edit().putBoolean("glass_icons", value).apply()
+    }
     private fun readAccent(pack: Sl8ThemePack) = Color(prefs.getInt("accent_" + pack.name, Color(pack.accent).toArgb()))
     fun select(value: Sl8ThemePack) {
         pack = value
