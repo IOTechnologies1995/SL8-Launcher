@@ -224,6 +224,7 @@ fun LauncherHomeScreen(
     onCloseFolderAddAppPicker: () -> Unit = {},
     onAddAppToFolder: (String, InstalledApp) -> Unit = { _, _ -> },
     onRemoveAppFromFolder: (String, String) -> Unit = { _, _ -> },
+    onSwapHomeApps: (InstalledApp, InstalledApp) -> Unit = { _, _ -> },
     onMergeAppsIntoFolder: (InstalledApp, InstalledApp) -> Unit = { _, _ -> },
     onMoveAppIntoFolder: (InstalledApp, String) -> Unit = { _, _ -> },
     availableWidgets: List<AvailableWidgetProvider> = emptyList(),
@@ -361,6 +362,15 @@ fun LauncherHomeScreen(
                 var hoveredTargetAppKey by remember { mutableStateOf<String?>(null) }
                 var hoveredTargetFolderId by remember { mutableStateOf<String?>(null) }
 
+                var folderHoverReady by remember { mutableStateOf(false) }
+                LaunchedEffect(hoveredTargetAppKey, draggedApp) {
+                    folderHoverReady = false
+                    if (hoveredTargetAppKey != null && draggedApp != null) {
+                        kotlinx.coroutines.delay(900)
+                        folderHoverReady = true
+                    }
+                }
+                val latestOnSwapHomeApps by rememberUpdatedState(onSwapHomeApps)
                 val latestHomeApps by rememberUpdatedState(uiState.homeApps)
                 val latestOnMergeApps by rememberUpdatedState(onMergeAppsIntoFolder)
                 val latestOnMoveToFolder by rememberUpdatedState(onMoveAppIntoFolder)
@@ -381,6 +391,7 @@ fun LauncherHomeScreen(
                         key != sourceKey && rect.inflate(10f).contains(pointerRoot)
                     }?.key
                     hoveredTargetFolderId = null
+                    if (hoveredTargetAppKey != appHit) folderHoverReady = false
                     hoveredTargetAppKey = appHit
                 }
 
@@ -464,7 +475,8 @@ fun LauncherHomeScreen(
                         if (draggedApp != null) {
                             val bannerText = when {
                                 hoveredTargetFolderId != null -> stringResource(R.string.drag_hint_add_folder)
-                                hoveredTargetAppKey != null -> stringResource(R.string.drag_hint_create_folder)
+                                hoveredTargetAppKey != null && folderHoverReady -> stringResource(R.string.drag_hint_create_folder)
+                                hoveredTargetAppKey != null -> "Release to swap • Hold to create folder"
                                 else -> stringResource(R.string.drag_hint_release_options)
                             }
                             Box(
@@ -620,6 +632,7 @@ fun LauncherHomeScreen(
                                                             val currentDragged = draggedApp
                                                             val targetFolderId = hoveredTargetFolderId
                                                             val targetAppKey = hoveredTargetAppKey
+                                                            val createFolder = folderHoverReady
                                                             val travel = hypot(
                                                                 (dragPointerRoot.x - dragStartRoot.x).toDouble(),
                                                                 (dragPointerRoot.y - dragStartRoot.y).toDouble()
@@ -639,7 +652,8 @@ fun LauncherHomeScreen(
                                                                             it.uniqueKey == targetAppKey
                                                                         }
                                                                         if (targetApp != null) {
-                                                                            latestOnMergeApps(currentDragged, targetApp)
+                                                                            if (createFolder) latestOnMergeApps(currentDragged, targetApp)
+                                                                            else latestOnSwapHomeApps(currentDragged, targetApp)
                                                                         }
                                                                     }
                                                                     travel < dragDistanceThresholdPx -> {
