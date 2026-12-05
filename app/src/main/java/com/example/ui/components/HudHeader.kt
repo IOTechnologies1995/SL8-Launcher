@@ -120,6 +120,9 @@ fun clockFontFamily(style: ClockFontStyle): FontFamily {
         ClockFontStyle.EXO2 -> Exo2Family
         ClockFontStyle.SPACE_GROTESK -> SpaceGroteskFamily
         ClockFontStyle.JETBRAINS_MONO -> JetBrainsMonoFamily
+        ClockFontStyle.SYSTEM_SANS -> FontFamily.SansSerif
+        ClockFontStyle.CLASSIC_SERIF -> FontFamily.Serif
+        ClockFontStyle.SYSTEM_MONO -> FontFamily.Monospace
     }
 }
 
