@@ -244,6 +244,11 @@ fun HomeSettingsSheet(
                     )
                 }
 
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(ClockFontStyle.SYSTEM_SANS to "SANS", ClockFontStyle.CLASSIC_SERIF to "SERIF", ClockFontStyle.SYSTEM_MONO to "SYSTEM MONO").forEach { (font, label) ->
+                        Sl8OptionPill(label = label, selected = preferences.clockFontStyle == font, onClick = { onClockFontStyleChange(font) }, modifier = Modifier.weight(1f))
+                    }
+                }
                 SettingSubGroupLabel(stringResource(R.string.settings_clock_tone))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
