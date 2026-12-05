@@ -17,7 +17,10 @@ enum class ClockFontStyle {
     JURA,
     EXO2,
     SPACE_GROTESK,
-    JETBRAINS_MONO
+    JETBRAINS_MONO,
+    SYSTEM_SANS,
+    CLASSIC_SERIF,
+    SYSTEM_MONO
 }
 
 enum class ClockToneMode {
