@@ -2,7 +2,7 @@ name: Build SL8-Launcher APK
 
 on:
   push:
-    branches: [ main, master, development/cybercyan-phase2 ]
+    branches: [ main, master, development/cybercyan-phase2, experimental/alpha-51 ]
   workflow_dispatch:
 
 permissions:
