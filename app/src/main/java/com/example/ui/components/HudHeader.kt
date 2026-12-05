@@ -402,20 +402,7 @@ private fun CyberStatusBar(
                     )
                 }
 
-                // Subtle vertical cyber divider
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .height(10.dp)
-                        .background(sl8Colors.outline)
-                )
 
-                // 4. Minimalistic Battery Indicator (Sharp gauge + percentage)
-                MinimalBatteryIndicator(
-                    percent = telemetry.batteryPercent,
-                    isCharging = telemetry.isCharging,
-                    modifier = Modifier.testTag("status_battery_indicator")
-                )
             }
 
             Text(if (controlsExpanded) "−" else "+", color = themeAccent, modifier = Modifier.clickable { controlsExpanded = !controlsExpanded }.padding(10.dp))
