@@ -241,6 +241,7 @@ class MainActivity : ComponentActivity() {
                     onAddAppToFolder = viewModel::addAppToFolder,
                     onRemoveAppFromFolder = viewModel::removeAppFromFolder,
                     onMergeAppsIntoFolder = viewModel::mergeAppsIntoFolder,
+                    onSwapHomeApps = viewModel::swapHomeApps,
                     onMoveAppIntoFolder = viewModel::moveAppIntoFolder,
                     availableWidgets = availableWidgetsState.value,
                     onOpenWidgetPicker = {
