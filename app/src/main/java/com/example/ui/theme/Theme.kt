@@ -37,12 +37,22 @@ private val Sl8Shapes = Shapes(
 
 @Composable
 fun Sl8Theme(
+    personalization: Sl8Personalization? = null,
     content: @Composable () -> Unit
 ) {
+    val scheme = if (personalization == null || (personalization.pack == Sl8ThemePack.CYBER_CYAN && personalization.accent == ElectricCyan)) Sl8DarkColorScheme else Sl8DarkColorScheme.copy(
+        primary = personalization.accent,
+        onPrimary = if (personalization.accent.red * 0.299f + personalization.accent.green * 0.587f + personalization.accent.blue * 0.114f > 0.5f) ObsidianVoid else CyberWhite,
+        surface = androidx.compose.ui.graphics.Color(personalization.pack.surface),
+        primaryContainer = personalization.accent.copy(alpha = 0.15f),
+        onPrimaryContainer = personalization.accent
+    )
+    androidx.compose.runtime.CompositionLocalProvider(LocalSl8Personalization provides personalization) {
     MaterialTheme(
-        colorScheme = Sl8DarkColorScheme,
+        colorScheme = scheme,
         typography = Sl8Typography,
         shapes = Sl8Shapes,
         content = content
     )
+    }
 }
