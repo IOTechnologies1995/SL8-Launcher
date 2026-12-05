@@ -363,6 +363,8 @@ fun LauncherHomeScreen(
                 var hoveredTargetAppKey by remember { mutableStateOf<String?>(null) }
                 var hoveredTargetFolderId by remember { mutableStateOf<String?>(null) }
 
+                var depthTouchApp by remember { mutableStateOf<InstalledApp?>(null) }
+                var dragStartedAt by remember { mutableStateOf(0L) }
                 var folderHoverReady by remember { mutableStateOf(false) }
                 LaunchedEffect(hoveredTargetAppKey, draggedApp) {
                     folderHoverReady = false
@@ -620,6 +622,8 @@ fun LauncherHomeScreen(
                                                         onDragStart = { localOffset ->
                                                             hapticEngine.trigger(Sl8HapticStrength.KEY_ACTION, view)
                                                             val startRoot = itemOriginRoot + localOffset
+                                                            dragStartedAt = android.os.SystemClock.uptimeMillis()
+                                                            depthTouchApp = null
                                                             draggedApp = app
                                                             dragStartRoot = startRoot
                                                             dragPointerRoot = startRoot
@@ -665,7 +669,11 @@ fun LauncherHomeScreen(
                                                                         }
                                                                     }
                                                                     travel < dragDistanceThresholdPx -> {
-                                                                        latestOnAppLongPress(currentDragged, SlotLocation.HOME)
+                                                                        if (android.os.SystemClock.uptimeMillis() - dragStartedAt >= 400L) {
+                                                                            latestOnAppLongPress(currentDragged, SlotLocation.HOME)
+                                                                        } else {
+                                                                            depthTouchApp = currentDragged
+                                                                        }
                                                                     }
                                                                 }
                                                             }
@@ -794,6 +802,32 @@ fun LauncherHomeScreen(
                             )
                         }
                     }
+                }
+
+                depthTouchApp?.let { app ->
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { depthTouchApp = null },
+                        title = { Text(app.label) },
+                        text = {
+                            Column {
+                                androidx.compose.material3.TextButton(onClick = {
+                                    depthTouchApp = null
+                                    onLaunchImmediate(app)
+                                }) { Text("Open application") }
+                                androidx.compose.material3.TextButton(onClick = {
+                                    depthTouchApp = null
+                                    onOpenAppInfo(app)
+                                }) { Text("Application info") }
+                                androidx.compose.material3.TextButton(onClick = {
+                                    depthTouchApp = null
+                                    onAppLongPress(app, SlotLocation.HOME)
+                                }) { Text("Manage application") }
+                            }
+                        },
+                        confirmButton = {
+                            androidx.compose.material3.TextButton(onClick = { depthTouchApp = null }) { Text("Close") }
+                        }
+                    )
                 }
 
                 // All-Apps Matrix Drawer Overlay with Floating Transparent Glass Cyber Keyboard
