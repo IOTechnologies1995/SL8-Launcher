@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.sl8launcher.kxqzmw"
     minSdk = 24
     targetSdk = 36
-    versionCode = 57
-    versionName = "Alpha 55"
+    versionCode = 58
+    versionName = "Beta 1"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
