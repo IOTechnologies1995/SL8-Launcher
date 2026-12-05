@@ -35,7 +35,7 @@ class Sl8Personalization(context: Context) {
         accent = readAccent(value)
         prefs.edit().putString("pack", value.name).apply()
     }
-    fun setAccent(value: Color) {
+    fun applyCustomAccent(value: Color) {
         accent = value
         prefs.edit().putInt("accent_" + pack.name, value.toArgb()).apply()
     }
