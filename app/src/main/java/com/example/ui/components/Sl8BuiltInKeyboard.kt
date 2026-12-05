@@ -758,6 +758,19 @@ fun Sl8BuiltInKeyboard(
                         isExpandedDisplay -> 48.dp
                         else -> 42.dp
                     }
+                    IconButton(
+                        onClick = {
+                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                            val clip = clipboard?.primaryClip
+                            if (clip != null && clip.itemCount > 0) {
+                                val pasted = clip.getItemAt(0).text?.toString()
+                                if (!pasted.isNullOrEmpty()) onKeyPress(pasted)
+                            }
+                        },
+                        modifier = Modifier.width(iconBtnWidth).height(headerHeight).testTag("keyboard_clipboard_button")
+                    ) {
+                        Text("PASTE", color = palette.accentColor, fontSize = 9.sp, maxLines = 1)
+                    }
                     if (onVoiceClick != null) {
                         IconButton(
                             onClick = {
