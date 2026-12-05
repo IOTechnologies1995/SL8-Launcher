@@ -192,6 +192,10 @@ fun HomeSettingsSheet(
                         hex.removePrefix("#").takeIf { it.length == 6 }?.toLongOrNull(16)?.let { personalization.setAccent(androidx.compose.ui.graphics.Color(0xFF000000L or it)) }
                     }) { Text("Apply color") }
                     androidx.compose.material3.TextButton(onClick = { personalization.resetAccent() }) { Text("Reset theme color") }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Glass app icons", modifier = Modifier.weight(1f))
+                        androidx.compose.material3.Switch(checked = personalization.glassIcons, onCheckedChange = { personalization.setGlassIconsEnabled(it) })
+                    }
                     var message by remember { mutableStateOf(personalization.inscription) }
                     OutlinedTextField(value = message, onValueChange = { message = it.take(60) }, label = { Text("Home screen message") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     androidx.compose.material3.TextButton(onClick = { personalization.saveInscription(message) }) { Text("Save message") }
