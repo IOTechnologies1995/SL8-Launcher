@@ -244,6 +244,7 @@ fun LauncherHomeScreen(
     onDismissChargingAnimation: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val themeAccent = androidx.compose.material3.MaterialTheme.colorScheme.primary
     val activeWallpaperPreset = (uiState as? LauncherUiState.Ready)?.preferences?.wallpaperPreset
         ?: Sl8WallpaperPreset.OBSIDIAN_HORIZON
     val useSystemWallpaper = activeWallpaperPreset == Sl8WallpaperPreset.SYSTEM
@@ -335,7 +336,7 @@ fun LauncherHomeScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(
-                        color = ElectricCyan,
+                        color = themeAccent,
                         trackColor = TitaniumSilver.copy(alpha = 0.2f),
                         strokeWidth = 2.dp
                     )
@@ -469,8 +470,8 @@ fun LauncherHomeScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp, vertical = 4.dp)
-                                    .background(CyanSubtle, RectangleShape)
-                                    .border(1.dp, ElectricCyan, RectangleShape)
+                                    .background(themeAccent.copy(alpha = 0.15f), RectangleShape)
+                                    .border(1.dp, themeAccent, RectangleShape)
                                     .padding(horizontal = 10.dp, vertical = 6.dp)
                                     .testTag("drag_folder_hint_banner"),
                                 contentAlignment = Alignment.Center
@@ -478,7 +479,7 @@ fun LauncherHomeScreen(
                                 Text(
                                     text = bannerText,
                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFamily),
-                                    color = ElectricCyan
+                                    color = themeAccent
                                 )
                             }
                         }
@@ -505,7 +506,7 @@ fun LauncherHomeScreen(
                                     Icon(
                                         imageVector = Icons.Outlined.Widgets,
                                         contentDescription = null,
-                                        tint = ElectricCyan.copy(alpha = 0.65f),
+                                        tint = themeAccent.copy(alpha = 0.65f),
                                         modifier = Modifier.size(36.dp)
                                     )
                                     Spacer(modifier = Modifier.height(10.dp))
@@ -730,9 +731,9 @@ fun LauncherHomeScreen(
                                     brush = Brush.verticalGradient(
                                         colors = listOf(
                                             Color.Transparent,
-                                            ElectricCyan.copy(alpha = 0.85f),
+                                            themeAccent.copy(alpha = 0.85f),
                                             CyberWhite.copy(alpha = 0.80f),
-                                            ElectricCyan.copy(alpha = 0.85f),
+                                            themeAccent.copy(alpha = 0.85f),
                                             Color.Transparent
                                         )
                                     ),
@@ -757,13 +758,13 @@ fun LauncherHomeScreen(
                                 }
                                 .size(66.dp)
                                 .background(ObsidianElevated.copy(alpha = 0.92f), RectangleShape)
-                                .border(1.5.dp, ElectricCyan, RectangleShape)
+                                .border(1.5.dp, themeAccent, RectangleShape)
                                 .testTag("drag_ghost_tile"),
                             contentAlignment = Alignment.Center
                         ) {
                             SingleColorGlyph(
                                 app = activeDrag,
-                                tint = ElectricCyan,
+                                tint = themeAccent,
                                 iconRenderMode = uiState.preferences.iconRenderMode,
                                 iconOverride = uiState.preferences.iconOverrides[activeDrag.uniqueKey],
                                 modifier = Modifier.size(30.dp)
