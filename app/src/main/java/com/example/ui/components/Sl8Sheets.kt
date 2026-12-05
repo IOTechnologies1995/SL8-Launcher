@@ -113,14 +113,15 @@ fun AppContextSheet(
     canUninstall: Boolean = false,
     onUninstallApp: () -> Unit = {}
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = RectangleShape,
-        containerColor = ObsidianSurface,
-        contentColor = CyberWhite,
+        containerColor = sl8Colors.surface,
+        contentColor = sl8Colors.onSurface,
         dragHandle = null
     ) {
         Column(
@@ -137,13 +138,13 @@ fun AppContextSheet(
                 Box(
                     modifier = Modifier
                         .size(48.dp)
-                        .background(ObsidianElevated, RectangleShape)
-                        .border(0.85.dp, ElectricCyan.copy(alpha = 0.65f), RectangleShape),
+                        .background(sl8Colors.surfaceVariant, RectangleShape)
+                        .border(0.85.dp, sl8Colors.primary.copy(alpha = 0.65f), RectangleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     SingleColorGlyph(
                         app = app,
-                        tint = ElectricCyan,
+                        tint = sl8Colors.primary,
                         iconRenderMode = iconRenderMode,
                         iconOverride = iconOverride,
                         modifier = Modifier.size(24.dp)
@@ -154,24 +155,24 @@ fun AppContextSheet(
                     Text(
                         text = app.label,
                         style = MaterialTheme.typography.titleMedium,
-                        color = CyberWhite
+                        color = sl8Colors.onSurface
                     )
                     Text(
                         text = app.packageName,
                         style = MaterialTheme.typography.labelSmall,
-                        color = TitaniumSilver
+                        color = sl8Colors.onSurfaceVariant
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider(color = HairlineSilver, thickness = 0.75.dp)
+            HorizontalDivider(color = sl8Colors.outlineVariant, thickness = 0.75.dp)
             Spacer(modifier = Modifier.height(10.dp))
 
             SheetActionRow(
                 icon = Icons.AutoMirrored.Outlined.OpenInNew,
                 label = stringResource(R.string.action_launch_now),
-                accent = ElectricCyan,
+                accent = sl8Colors.primary,
                 onClick = onLaunchNow,
                 testTag = "context_launch"
             )
@@ -208,7 +209,7 @@ fun AppContextSheet(
             SheetActionRow(
                 icon = Icons.Outlined.CreateNewFolder,
                 label = stringResource(R.string.action_add_to_folder),
-                accent = ElectricCyan,
+                accent = sl8Colors.primary,
                 onClick = onAddToFolder,
                 testTag = "context_add_to_folder"
             )
@@ -219,11 +220,11 @@ fun AppContextSheet(
                 testTag = "context_app_info"
             )
             if (canUninstall) {
-                HorizontalDivider(color = HairlineSilver.copy(alpha = 0.55f), thickness = 0.75.dp)
+                HorizontalDivider(color = sl8Colors.outlineVariant.copy(alpha = 0.55f), thickness = 0.75.dp)
                 SheetActionRow(
                     icon = Icons.Outlined.DeleteOutline,
                     label = stringResource(R.string.action_uninstall_app),
-                    accent = CyberWhite,
+                    accent = sl8Colors.onSurface,
                     onClick = onUninstallApp,
                     testTag = "context_uninstall_app"
                 )
@@ -243,14 +244,15 @@ fun MappingsManagerSheet(
     onOverrideIcon: (InstalledApp) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = RectangleShape,
-        containerColor = ObsidianSurface,
-        contentColor = CyberWhite,
+        containerColor = sl8Colors.surface,
+        contentColor = sl8Colors.onSurface,
         dragHandle = null
     ) {
         Column(
@@ -263,16 +265,16 @@ fun MappingsManagerSheet(
             Text(
                 text = stringResource(R.string.mappings_title),
                 style = MaterialTheme.typography.headlineSmall,
-                color = ElectricCyan
+                color = sl8Colors.primary
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = stringResource(R.string.mappings_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
-                color = TitaniumSilver
+                color = sl8Colors.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(14.dp))
-            HorizontalDivider(color = HairlineSilver, thickness = 0.75.dp)
+            HorizontalDivider(color = sl8Colors.outlineVariant, thickness = 0.75.dp)
 
             LazyColumn(
                 contentPadding = PaddingValues(vertical = 10.dp),
@@ -285,21 +287,21 @@ fun MappingsManagerSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(ObsidianElevated, RectangleShape)
-                            .border(0.75.dp, HairlineSilver, RectangleShape)
+                            .background(sl8Colors.surfaceVariant, RectangleShape)
+                            .border(0.75.dp, sl8Colors.outlineVariant, RectangleShape)
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(42.dp)
-                                .background(ObsidianSurface, RectangleShape)
-                                .border(0.75.dp, HairlineSilver, RectangleShape),
+                                .background(sl8Colors.surface, RectangleShape)
+                                .border(0.75.dp, sl8Colors.outlineVariant, RectangleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             SingleColorGlyph(
                                 app = app,
-                                tint = ElectricCyan,
+                                tint = sl8Colors.primary,
                                 iconRenderMode = iconRenderMode,
                                 iconOverride = iconOverrides[app.uniqueKey],
                                 modifier = Modifier.size(22.dp)
@@ -310,14 +312,14 @@ fun MappingsManagerSheet(
                             Text(
                                 text = "${location.name} • ${app.label}",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = CyberWhite,
+                                color = sl8Colors.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = app.packageName,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = TitaniumSilver,
+                                color = sl8Colors.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -348,6 +350,7 @@ fun TargetAppPickerSheet(
     onSelectApp: (InstalledApp) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var filter by remember { mutableStateOf("") }
     var keyboardVisible by remember { mutableStateOf(false) }
@@ -363,8 +366,8 @@ fun TargetAppPickerSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = RectangleShape,
-        containerColor = ObsidianSurface,
-        contentColor = CyberWhite,
+        containerColor = sl8Colors.surface,
+        contentColor = sl8Colors.onSurface,
         dragHandle = null
     ) {
         Column(
@@ -381,13 +384,13 @@ fun TargetAppPickerSheet(
                 Text(
                     text = stringResource(R.string.reassign_title),
                     style = MaterialTheme.typography.headlineSmall,
-                    color = ElectricCyan
+                    color = sl8Colors.primary
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "Replacing ${request.location.name} slot: ${request.currentApp.label}",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TitaniumSilver
+                    color = sl8Colors.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -395,10 +398,10 @@ fun TargetAppPickerSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(46.dp)
-                        .background(ObsidianElevated, RectangleShape)
+                        .background(sl8Colors.surfaceVariant, RectangleShape)
                         .border(
                             width = if (keyboardVisible) 1.dp else 0.75.dp,
-                            color = if (keyboardVisible) ElectricCyan else HairlineSilver,
+                            color = if (keyboardVisible) sl8Colors.primary else sl8Colors.outlineVariant,
                             shape = RectangleShape
                         )
                         .clickable { keyboardVisible = true }
@@ -408,14 +411,14 @@ fun TargetAppPickerSheet(
                     Icon(
                         imageVector = Icons.Outlined.Search,
                         contentDescription = null,
-                        tint = ElectricCyan,
+                        tint = sl8Colors.primary,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = filter.ifEmpty { stringResource(R.string.drawer_search_placeholder) },
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (filter.isEmpty()) TitaniumSilver.copy(alpha = 0.6f) else CyberWhite,
+                        color = if (filter.isEmpty()) sl8Colors.onSurfaceVariant.copy(alpha = 0.6f) else sl8Colors.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -428,7 +431,7 @@ fun TargetAppPickerSheet(
                             Icon(
                                 imageVector = Icons.Outlined.Close,
                                 contentDescription = stringResource(R.string.cd_clear_search),
-                                tint = TitaniumSilver,
+                                tint = sl8Colors.onSurfaceVariant,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -440,7 +443,7 @@ fun TargetAppPickerSheet(
                         Icon(
                             imageVector = Icons.Outlined.Keyboard,
                             contentDescription = stringResource(R.string.cd_keyboard_toggle),
-                            tint = if (keyboardVisible) ElectricCyan else TitaniumSilver,
+                            tint = if (keyboardVisible) sl8Colors.primary else sl8Colors.onSurfaceVariant,
                             modifier = Modifier.size(17.dp)
                         )
                     }
@@ -460,10 +463,10 @@ fun TargetAppPickerSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(ObsidianElevated, RectangleShape)
+                                .background(sl8Colors.surfaceVariant, RectangleShape)
                                 .border(
                                     width = if (candidate.uniqueKey == request.currentApp.uniqueKey) 1.dp else 0.75.dp,
-                                    color = if (candidate.uniqueKey == request.currentApp.uniqueKey) ElectricCyan else HairlineSilver,
+                                    color = if (candidate.uniqueKey == request.currentApp.uniqueKey) sl8Colors.primary else sl8Colors.outlineVariant,
                                     shape = RectangleShape
                                 )
                                 .clickable { onSelectApp(candidate) }
@@ -481,7 +484,7 @@ fun TargetAppPickerSheet(
                                 Icon(
                                     imageVector = categoryVector(candidate.glyphCategory) ?: Icons.Outlined.Widgets,
                                     contentDescription = null,
-                                    tint = CyberWhite,
+                                    tint = sl8Colors.onSurface,
                                     modifier = Modifier.size(28.dp)
                                 )
                             }
@@ -490,14 +493,14 @@ fun TargetAppPickerSheet(
                                 Text(
                                     text = candidate.label,
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = CyberWhite,
+                                    color = sl8Colors.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = candidate.packageName,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = TitaniumSilver,
+                                    color = sl8Colors.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -560,6 +563,7 @@ fun IconOverridePickerSheet(
     onSelectOverride: (AppIconOverride) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val glyphOptions = remember {
         GlyphCategory.entries.filter { it != GlyphCategory.CUSTOM_EXTRACTED }
@@ -569,8 +573,8 @@ fun IconOverridePickerSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = RectangleShape,
-        containerColor = ObsidianSurface,
-        contentColor = CyberWhite,
+        containerColor = sl8Colors.surface,
+        contentColor = sl8Colors.onSurface,
         dragHandle = null
     ) {
         Column(
@@ -583,13 +587,13 @@ fun IconOverridePickerSheet(
             Text(
                 text = stringResource(R.string.icon_override_title),
                 style = MaterialTheme.typography.headlineSmall,
-                color = ElectricCyan
+                color = sl8Colors.primary
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "${app.label} (${app.packageName})",
                 style = MaterialTheme.typography.labelSmall,
-                color = TitaniumSilver
+                color = sl8Colors.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(14.dp))
 
@@ -618,7 +622,7 @@ fun IconOverridePickerSheet(
             }
 
             Spacer(modifier = Modifier.height(14.dp))
-            HorizontalDivider(color = HairlineSilver, thickness = 0.75.dp)
+            HorizontalDivider(color = sl8Colors.outlineVariant, thickness = 0.75.dp)
             Spacer(modifier = Modifier.height(12.dp))
 
             LazyVerticalGrid(
@@ -633,10 +637,10 @@ fun IconOverridePickerSheet(
                     Box(
                         modifier = Modifier
                             .height(58.dp)
-                            .background(if (isSelected) CyanSubtle else ObsidianElevated, RectangleShape)
+                            .background(if (isSelected) sl8Colors.primaryContainer else sl8Colors.surfaceVariant, RectangleShape)
                             .border(
                                 width = if (isSelected) 1.2.dp else 0.75.dp,
-                                color = if (isSelected) ElectricCyan else HairlineSilver,
+                                color = if (isSelected) sl8Colors.primary else sl8Colors.outlineVariant,
                                 shape = RectangleShape
                             )
                             .clickable {
@@ -652,7 +656,7 @@ fun IconOverridePickerSheet(
                         Icon(
                             imageVector = categoryVector(cat) ?: Icons.Outlined.Widgets,
                             contentDescription = cat.name,
-                            tint = if (isSelected) ElectricCyan else CyberWhite,
+                            tint = if (isSelected) sl8Colors.primary else sl8Colors.onSurface,
                             modifier = Modifier.size(26.dp)
                         )
                     }
@@ -671,12 +675,13 @@ internal fun SettingsSectionCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RectangleShape)
-            .background(ObsidianElevated.copy(alpha = 0.78f))
-            .border(0.85.dp, HairlineSilver, RectangleShape)
+            .background(sl8Colors.surfaceVariant.copy(alpha = 0.78f))
+            .border(0.85.dp, sl8Colors.outlineVariant, RectangleShape)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -687,14 +692,14 @@ internal fun SettingsSectionCard(
             Box(
                 modifier = Modifier
                     .size(26.dp)
-                    .background(CyanSubtle, RectangleShape)
-                    .border(0.75.dp, ElectricCyan.copy(alpha = 0.65f), RectangleShape),
+                    .background(sl8Colors.primaryContainer, RectangleShape)
+                    .border(0.75.dp, sl8Colors.primary.copy(alpha = 0.65f), RectangleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = ElectricCyan,
+                    tint = sl8Colors.primary,
                     modifier = Modifier.size(15.dp)
                 )
             }
@@ -704,20 +709,21 @@ internal fun SettingsSectionCard(
                     fontFamily = JetBrainsMonoFamily,
                     letterSpacing = 1.2.sp
                 ),
-                color = ElectricCyan
+                color = sl8Colors.primary
             )
         }
-        HorizontalDivider(color = HairlineSilver.copy(alpha = 0.55f), thickness = 0.75.dp)
+        HorizontalDivider(color = sl8Colors.outlineVariant.copy(alpha = 0.55f), thickness = 0.75.dp)
         content()
     }
 }
 
 @Composable
 internal fun SettingSubGroupLabel(text: String) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,
-        color = TitaniumSilver
+        color = sl8Colors.onSurfaceVariant
     )
 }
 
@@ -726,11 +732,12 @@ internal fun Sl8MiniActionButton(
     label: String,
     onClick: () -> Unit
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
     Box(
         modifier = Modifier
             .height(36.dp)
-            .background(CyanSubtle, RectangleShape)
-            .border(0.75.dp, ElectricCyan.copy(alpha = 0.65f), RectangleShape)
+            .background(sl8Colors.primaryContainer, RectangleShape)
+            .border(0.75.dp, sl8Colors.primary.copy(alpha = 0.65f), RectangleShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center
@@ -738,7 +745,7 @@ internal fun Sl8MiniActionButton(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = ElectricCyan
+            color = sl8Colors.primary
         )
     }
 }
@@ -750,14 +757,15 @@ internal fun Sl8OptionPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
     Box(
         modifier = modifier
             .height(48.dp)
             .clip(RectangleShape)
-            .background(if (selected) CyanSubtle else ObsidianSurface)
+            .background(if (selected) sl8Colors.primaryContainer else sl8Colors.surface)
             .border(
                 width = if (selected) 1.25.dp else 0.75.dp,
-                color = if (selected) ElectricCyan else HairlineSilver,
+                color = if (selected) sl8Colors.primary else sl8Colors.outlineVariant,
                 shape = RectangleShape
             )
             .clickable(onClick = onClick)
@@ -767,7 +775,7 @@ internal fun Sl8OptionPill(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = if (selected) ElectricCyan else CyberWhite,
+            color = if (selected) sl8Colors.primary else sl8Colors.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -783,6 +791,7 @@ internal fun SheetActionRow(
     accent: Color = CyberWhite,
     badgeText: String? = null
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -811,14 +820,14 @@ internal fun SheetActionRow(
             Spacer(modifier = Modifier.width(8.dp))
             Box(
                 modifier = Modifier
-                    .background(CyanSubtle, RectangleShape)
-                    .border(0.75.dp, ElectricCyan.copy(alpha = 0.65f), RectangleShape)
+                    .background(sl8Colors.primaryContainer, RectangleShape)
+                    .border(0.75.dp, sl8Colors.primary.copy(alpha = 0.65f), RectangleShape)
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
                 Text(
                     text = badgeText,
                     style = MaterialTheme.typography.labelSmall,
-                    color = ElectricCyan
+                    color = sl8Colors.primary
                 )
             }
         }
@@ -833,6 +842,7 @@ internal fun SheetSwitchRow(
     testTag: String,
     icon: ImageVector? = null
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -851,7 +861,7 @@ internal fun SheetSwitchRow(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (checked) ElectricCyan else TitaniumSilver,
+                    tint = if (checked) sl8Colors.primary else sl8Colors.onSurfaceVariant,
                     modifier = Modifier.size(19.dp)
                 )
                 Spacer(modifier = Modifier.width(12.dp))
@@ -859,7 +869,7 @@ internal fun SheetSwitchRow(
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (checked) CyberWhite else TitaniumSilver,
+                color = if (checked) sl8Colors.onSurface else sl8Colors.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -869,12 +879,12 @@ internal fun SheetSwitchRow(
             checked = checked,
             onCheckedChange = null,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = ObsidianVoid,
-                checkedTrackColor = ElectricCyan,
-                checkedBorderColor = ElectricCyan,
-                uncheckedThumbColor = TitaniumSilver,
-                uncheckedTrackColor = ObsidianSurface,
-                uncheckedBorderColor = HairlineSilver
+                checkedThumbColor = sl8Colors.background,
+                checkedTrackColor = sl8Colors.primary,
+                checkedBorderColor = sl8Colors.primary,
+                uncheckedThumbColor = sl8Colors.onSurfaceVariant,
+                uncheckedTrackColor = sl8Colors.surface,
+                uncheckedBorderColor = sl8Colors.outlineVariant
             )
         )
     }
@@ -888,14 +898,15 @@ internal fun WallpaperPresetThumb(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
     Box(
         modifier = modifier
             .height(78.dp)
             .clip(RectangleShape)
-            .background(ObsidianVoid)
+            .background(sl8Colors.background)
             .border(
                 width = if (selected) 1.5.dp else 0.75.dp,
-                color = if (selected) ElectricCyan else HairlineSilver,
+                color = if (selected) sl8Colors.primary else sl8Colors.outlineVariant,
                 shape = RectangleShape
             )
             .clickable(onClick = onClick)
@@ -910,7 +921,7 @@ internal fun WallpaperPresetThumb(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .background(ObsidianVoid.copy(alpha = 0.78f))
+                .background(sl8Colors.background.copy(alpha = 0.78f))
                 .padding(vertical = 4.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -918,7 +929,7 @@ internal fun WallpaperPresetThumb(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 fontSize = 9.5.sp,
-                color = if (selected) ElectricCyan else BrushedSilver,
+                color = if (selected) sl8Colors.primary else sl8Colors.secondary,
                 maxLines = 1
             )
         }
@@ -933,14 +944,15 @@ internal fun AnimatedWallpaperPresetThumb(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val sl8Colors = androidx.compose.material3.MaterialTheme.colorScheme
     Box(
         modifier = modifier
             .height(82.dp)
             .clip(RectangleShape)
-            .background(ObsidianVoid)
+            .background(sl8Colors.background)
             .border(
                 width = if (selected) 1.5.dp else 0.75.dp,
-                color = if (selected) ElectricCyan else HairlineSilver,
+                color = if (selected) sl8Colors.primary else sl8Colors.outlineVariant,
                 shape = RectangleShape
             )
             .clickable(onClick = onClick)
@@ -954,8 +966,8 @@ internal fun AnimatedWallpaperPresetThumb(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(3.dp)
-                .background(ObsidianVoid.copy(alpha = 0.82f), RectangleShape)
-                .border(0.6.dp, ElectricCyan.copy(alpha = 0.75f), RectangleShape)
+                .background(sl8Colors.background.copy(alpha = 0.82f), RectangleShape)
+                .border(0.6.dp, sl8Colors.primary.copy(alpha = 0.75f), RectangleShape)
                 .padding(horizontal = 4.dp, vertical = 1.dp)
         ) {
             Text(
@@ -963,7 +975,7 @@ internal fun AnimatedWallpaperPresetThumb(
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = JetBrainsMonoFamily,
                 fontSize = 7.5.sp,
-                color = ElectricCyan,
+                color = sl8Colors.primary,
                 maxLines = 1
             )
         }
@@ -971,7 +983,7 @@ internal fun AnimatedWallpaperPresetThumb(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .background(ObsidianVoid.copy(alpha = 0.80f))
+                .background(sl8Colors.background.copy(alpha = 0.80f))
                 .padding(vertical = 4.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -979,7 +991,7 @@ internal fun AnimatedWallpaperPresetThumb(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 fontSize = 9.5.sp,
-                color = if (selected) ElectricCyan else BrushedSilver,
+                color = if (selected) sl8Colors.primary else sl8Colors.secondary,
                 maxLines = 1
             )
         }
